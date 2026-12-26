@@ -14,24 +14,23 @@ from ecoscope.platform.tasks.config import set_workflow_details as set_workflow_
 from ecoscope.platform.tasks.filter import set_time_range as set_time_range
 from ecoscope.platform.tasks.groupby import set_groupers as set_groupers
 from ecoscope.platform.tasks.io import set_er_connection as set_er_connection
+from ecoscope.platform.tasks.results import create_geojson_layer as create_geojson_layer
+from ecoscope.platform.tasks.results import set_base_maps as set_base_maps
 from ecoscope.platform.tasks.skip import (
     any_dependency_skipped as any_dependency_skipped,
 )
 from ecoscope.platform.tasks.skip import any_is_empty_df as any_is_empty_df
 from ecoscope.platform.tasks.transformation import filter_df as filter_df
+from ecoscope.platform.tasks.transformation import map_columns as map_columns
 from ecoscope_workflows_ext_custom.tasks.io import load_df as load_df
 from ecoscope_workflows_ext_custom.tasks.results import (
-    create_geojson_layer as create_geojson_layer_1,
+    view_state_from_gdf_pydeck as view_state_from_gdf_pydeck,
 )
-from ecoscope_workflows_ext_custom.tasks.results import (
-    set_base_maps_pydeck as set_base_maps_pydeck,
-)
-from ecoscope_workflows_ext_mnc.tasks.transformation import (
+from ecoscope_workflows_ext_custom.tasks.spatial_ops import envelope_gdf as envelope_gdf
+from ecoscope_workflows_ext_custom.tasks.spatial_ops import (
     fix_invalid_geometries as fix_invalid_geometries,
 )
-from ecoscope_workflows_ext_ste.tasks.io import (
-    fetch_and_persist_file as fetch_and_persist_file,
-)
+from ecoscope_workflows_ext_mnc.tasks.io import load_mnc_file as load_mnc_file
 from wt_contracts import validate as _validate
 from wt_task import task
 from wt_task.testing import create_func_magicmock  # 🧪
@@ -42,51 +41,68 @@ get_events = create_func_magicmock(  # 🧪
     anchor="ecoscope.platform.tasks.io",  # 🧪
     func_name="get_events",  # 🧪
 )  # 🧪
+
+get_event_type_display_names_from_events = create_func_magicmock(  # 🧪
+    anchor="ecoscope.platform.tasks.io",  # 🧪
+    func_name="get_event_type_display_names_from_events",  # 🧪
+)  # 🧪
 from ecoscope.platform.tasks.analysis import summarize_df as summarize_df
+from ecoscope.platform.tasks.filter import (
+    get_timezone_from_time_range as get_timezone_from_time_range,
+)
 from ecoscope.platform.tasks.io import persist_df as persist_df
 from ecoscope.platform.tasks.io import persist_text as persist_text
 from ecoscope.platform.tasks.results import (
     create_plot_widget_single_view as create_plot_widget_single_view,
 )
-from ecoscope.platform.tasks.results import draw_line_chart as draw_line_chart
+from ecoscope.platform.tasks.skip import never as never
 from ecoscope.platform.tasks.transformation import (
-    add_temporal_index as add_temporal_index,
+    convert_values_to_timezone as convert_values_to_timezone,
 )
 from ecoscope.platform.tasks.transformation import (
-    extract_column_as_type as extract_column_as_type,
+    decompose_datetime as decompose_datetime,
+)
+from ecoscope_workflows_ext_custom.tasks.config import (
+    resolve_tick_frequency as resolve_tick_frequency,
+)
+from ecoscope_workflows_ext_custom.tasks.config import (
+    resolve_time_frequency as resolve_time_frequency,
+)
+from ecoscope_workflows_ext_custom.tasks.config import (
+    time_range_from_data as time_range_from_data,
 )
 from ecoscope_workflows_ext_custom.tasks.io import html_to_png as html_to_png
+from ecoscope_workflows_ext_custom.tasks.results import (
+    draw_time_series_line_chart as draw_time_series_line_chart,
+)
 from ecoscope_workflows_ext_custom.tasks.transformation import (
     exclude_row_values as exclude_row_values,
 )
-from ecoscope_workflows_ext_ste.tasks.spatial_operations import (
-    compute_view_state_from_gdf as compute_view_state_from_gdf,
-)
-from ecoscope_workflows_ext_ste.tasks.spatial_operations import (
-    envelope_gdf as envelope_gdf,
+from ecoscope_workflows_ext_custom.tasks.transformation import (
+    set_index_column as set_index_column,
 )
 
-process_events_details = create_func_magicmock(  # 🧪
-    anchor="ecoscope_workflows_ext_custom.tasks.io",  # 🧪
-    func_name="process_events_details",  # 🧪
+get_patrols = create_func_magicmock(  # 🧪
+    anchor="ecoscope.platform.tasks.io",  # 🧪
+    func_name="get_patrols",  # 🧪
+)  # 🧪
+
+get_patrol_segments_from_patrols_df = create_func_magicmock(  # 🧪
+    anchor="ecoscope.platform.tasks.io",  # 🧪
+    func_name="get_patrol_segments_from_patrols_df",  # 🧪
 )  # 🧪
 from ecoscope.platform.tasks.results import (
     create_table_widget_single_view as create_table_widget_single_view,
 )
 from ecoscope.platform.tasks.results import draw_table as draw_table
-from ecoscope.platform.tasks.transformation import explode as explode
-from ecoscope.platform.tasks.transformation import map_columns as map_columns
+from ecoscope.platform.tasks.transformation import fill_na as fill_na
 from ecoscope.platform.tasks.transformation import (
-    normalize_json_column as normalize_json_column,
+    merge_two_dataframes as merge_two_dataframes,
 )
-from ecoscope_workflows_ext_custom.tasks.transformation import (
-    drop_column_prefix as drop_column_prefix,
-)
-from ecoscope_workflows_ext_mnc.tasks.io import get_patrol_values as get_patrol_values
+from ecoscope.platform.tasks.transformation import sort_values as sort_values
 from ecoscope_workflows_ext_mnc.tasks.transformation import (
-    fill_missing_values as fill_missing_values,
+    get_patrol_details as get_patrol_details,
 )
-from ecoscope_workflows_ext_mnc.tasks.transformation import filter_notna as filter_notna
 
 get_patrol_observations_from_patrols_df = create_func_magicmock(  # 🧪
     anchor="ecoscope.platform.tasks.io",  # 🧪
@@ -98,36 +114,47 @@ from ecoscope.platform.tasks.preprocessing import (
 from ecoscope.platform.tasks.preprocessing import (
     relocations_to_trajectory as relocations_to_trajectory,
 )
+
+get_patrol_segments_from_patrols_df = create_func_magicmock(  # 🧪
+    anchor="ecoscope.platform.tasks.io",  # 🧪
+    func_name="get_patrol_segments_from_patrols_df",  # 🧪
+)  # 🧪
+from ecoscope.platform.tasks.analysis import create_meshgrid as create_meshgrid
+from ecoscope.platform.tasks.analysis import (
+    summarize_patrol_grid as summarize_patrol_grid,
+)
+from ecoscope.platform.tasks.results import (
+    create_files_single_view as create_files_single_view,
+)
 from ecoscope.platform.tasks.results import (
     create_map_widget_single_view as create_map_widget_single_view,
 )
+from ecoscope.platform.tasks.results import draw_map as draw_map
 from ecoscope.platform.tasks.results import gather_dashboard as gather_dashboard
 from ecoscope.platform.tasks.transformation import (
     apply_classification as apply_classification,
 )
 from ecoscope.platform.tasks.transformation import apply_color_map as apply_color_map
-from ecoscope_workflows_ext_big_life.tasks.results import draw_map as draw_map_2
+from ecoscope.platform.tasks.transformation import (
+    clip_patrol_tracks_to_legs as clip_patrol_tracks_to_legs,
+)
+from ecoscope.platform.tasks.transformation import explode as explode
+from ecoscope.platform.tasks.transformation import (
+    format_numeric_columns as format_numeric_columns,
+)
+from ecoscope_workflows_ext_custom.tasks.results import (
+    combine_map_layers_pydeck as combine_map_layers_pydeck,
+)
 from ecoscope_workflows_ext_custom.tasks.spatial_ops import (
     reproject_gdf as reproject_gdf,
 )
 from ecoscope_workflows_ext_custom.tasks.transformation import (
-    merge_two_dataframes as merge_two_dataframes,
+    convert_columns_to_int as convert_columns_to_int,
 )
 from ecoscope_workflows_ext_mnc.tasks.io import (
     compute_patrol_occupancy as compute_patrol_occupancy,
 )
-from ecoscope_workflows_ext_mnc.tasks.io import (
-    create_patrol_coverage_grid as create_patrol_coverage_grid,
-)
-from ecoscope_workflows_ext_mnc.tasks.transformation import (
-    convert_columns_to_int as convert_columns_to_int,
-)
-from ecoscope_workflows_ext_ste.tasks.spatial_operations import (
-    combine_deckgl_map_layers as combine_deckgl_map_layers,
-)
-from ecoscope_workflows_ext_ste.tasks.transformation import (
-    concatenate_dataframes as concatenate_dataframes,
-)
+from ecoscope_workflows_ext_mnc.tasks.transformation import filter_notna as filter_notna
 
 
 def main(params: dict[str, Any], validate_params_schema: bool = True):
@@ -141,7 +168,6 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .validate()
         .set_task_instance_id("workflow_details")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -149,6 +175,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(**(params.get("workflow_details") or {}))
         .call()
     )
@@ -158,7 +185,6 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .validate()
         .set_task_instance_id("time_range")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -166,7 +192,8 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
-        .partial(**(params.get("time_range") or {}))
+        .with_tracing()
+        .partial(time_format="%d %b %Y %H:%M:%S", **(params.get("time_range") or {}))
         .call()
     )
 
@@ -175,7 +202,6 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .validate()
         .set_task_instance_id("groupers")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -183,6 +209,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(groupers=[], **(params.get("groupers") or {}))
         .call()
     )
@@ -192,7 +219,6 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .validate()
         .set_task_instance_id("er_client_name")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -200,16 +226,16 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(**(params.get("er_client_name") or {}))
         .call()
     )
 
     configure_base_maps = (
-        task(set_base_maps_pydeck)
+        task(set_base_maps)
         .validate()
         .set_task_instance_id("configure_base_maps")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -217,16 +243,17 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
             base_maps=[
                 {
-                    "url": "https://server.arcgisonline.com/arcgis/rest/services/Elevation/World_Hillshade/MapServer/tile/{z}/{y}/{x}",
-                    "opacity": 0.8,
+                    "url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+                    "opacity": 1,
                     "max_zoom": 20,
                 },
                 {
-                    "url": "https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places_Alternate/MapServer/tile/{z}/{y}/{x}",
-                    "opacity": 0.35,
+                    "url": "https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}",
+                    "opacity": 1,
                     "max_zoom": 20,
                 },
             ],
@@ -235,12 +262,11 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .call()
     )
 
-    persist_mnc_gpkg = (
-        task(fetch_and_persist_file)
+    conservancies_file = (
+        task(load_mnc_file)
         .validate()
-        .set_task_instance_id("persist_mnc_gpkg")
+        .set_task_instance_id("conservancies_file")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -248,23 +274,18 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
-            url="https://www.dropbox.com/scl/fi/14rcy4lkwp7xgewj3xf7k/mnc_conservancy.gpkg?rlkey=mtqo7ivxrnvjonm2z1zez6h6f&st=gtdi4vv0&dl=0",
-            output_path=os.environ["ECOSCOPE_WORKFLOWS_RESULTS"],
-            overwrite_existing=False,
-            retries=3,
-            unzip=False,
-            **(params.get("persist_mnc_gpkg") or {}),
+            filename="mnc_conservancy.gpkg", **(params.get("conservancies_file") or {})
         )
         .call()
     )
 
-    download_mnc_parcels = (
-        task(fetch_and_persist_file)
+    parcels_file = (
+        task(load_mnc_file)
         .validate()
-        .set_task_instance_id("download_mnc_parcels")
+        .set_task_instance_id("parcels_file")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -272,23 +293,19 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
-            url="https://www.dropbox.com/scl/fi/33rdzy896rh91gtkfs2j3/mnc_across_the_river_parcels.gpkg?rlkey=xima1v0rozc0h9h78esfogx6q&st=o3gkk5p1&dl=0",
-            output_path=os.environ["ECOSCOPE_WORKFLOWS_RESULTS"],
-            overwrite_existing=False,
-            retries=3,
-            unzip=False,
-            **(params.get("download_mnc_parcels") or {}),
+            filename="mnc_across_the_river_parcels.gpkg",
+            **(params.get("parcels_file") or {}),
         )
         .call()
     )
 
-    load_comm_shp = (
+    load_conservancies = (
         task(load_df)
         .validate()
-        .set_task_instance_id("load_comm_shp")
+        .set_task_instance_id("load_conservancies")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -296,21 +313,23 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
-            file_path=persist_mnc_gpkg,
+            file_path=conservancies_file,
             layer=None,
             deserialize_json=False,
-            **(params.get("load_comm_shp") or {}),
+            **(params.get("load_conservancies") or {}),
         )
         .call()
     )
 
-    fix_comm_geom = (
+    del conservancies_file
+
+    fix_conservancies = (
         task(fix_invalid_geometries)
         .validate()
-        .set_task_instance_id("fix_comm_geom")
+        .set_task_instance_id("fix_conservancies")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -318,16 +337,22 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
-        .partial(gdf=load_comm_shp, **(params.get("fix_comm_geom") or {}))
+        .with_tracing()
+        .partial(
+            gdf=load_conservancies,
+            keep_geometry_type=True,
+            **(params.get("fix_conservancies") or {}),
+        )
         .call()
     )
+
+    del load_conservancies
 
     filter_conservancy_boundary = (
         task(filter_df)
         .validate()
         .set_task_instance_id("filter_conservancy_boundary")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -335,13 +360,40 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
-            df=fix_comm_geom,
+            df=fix_conservancies,
             column_name="grazing_zone",
             op="equal",
             value="Conservancy",
+            values=None,
             reset_index=True,
             **(params.get("filter_conservancy_boundary") or {}),
+        )
+        .call()
+    )
+
+    name_conservancy_boundary = (
+        task(map_columns)
+        .validate()
+        .set_task_instance_id("name_conservancy_boundary")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            df=filter_conservancy_boundary,
+            drop_columns=[],
+            retain_columns=[],
+            rename_columns={"name": "Conservancy"},
+            raise_if_not_found=False,
+            duplicate_strategy="suffix",
+            **(params.get("name_conservancy_boundary") or {}),
         )
         .call()
     )
@@ -351,7 +403,6 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .validate()
         .set_task_instance_id("filter_mara_north")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -359,23 +410,26 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
-            df=fix_comm_geom,
+            df=fix_conservancies,
             column_name="name",
             op="equal",
             value="Mara North Conservancy",
+            values=None,
             reset_index=True,
             **(params.get("filter_mara_north") or {}),
         )
         .call()
     )
 
-    load_mnc_parcels = (
+    del fix_conservancies
+
+    load_parcels = (
         task(load_df)
         .validate()
-        .set_task_instance_id("load_mnc_parcels")
+        .set_task_instance_id("load_parcels")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -383,21 +437,23 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
-            file_path=download_mnc_parcels,
+            file_path=parcels_file,
             layer=None,
             deserialize_json=False,
-            **(params.get("load_mnc_parcels") or {}),
+            **(params.get("load_parcels") or {}),
         )
         .call()
     )
 
-    create_conservancy_layer = (
-        task(create_geojson_layer_1)
+    del parcels_file
+
+    name_parcels = (
+        task(map_columns)
         .validate()
-        .set_task_instance_id("create_conservancy_layer")
+        .set_task_instance_id("name_parcels")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -405,32 +461,62 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
-            geodataframe=filter_conservancy_boundary,
+            df=load_parcels,
+            drop_columns=[],
+            retain_columns=[],
+            rename_columns={"NAME": "Parcel", "LEASE CODE": "Lease Code"},
+            raise_if_not_found=False,
+            duplicate_strategy="suffix",
+            **(params.get("name_parcels") or {}),
+        )
+        .call()
+    )
+
+    del load_parcels
+
+    create_conservancy_layer = (
+        task(create_geojson_layer)
+        .validate()
+        .set_task_instance_id("create_conservancy_layer")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            geodataframe=name_conservancy_boundary,
             data_url=None,
             layer_style={
                 "filled": False,
                 "stroked": True,
-                "get_line_color": [169, 169, 169, 255],
-                "get_line_width": 1.75,
+                "get_line_color": [255, 255, 255, 230],
+                "get_line_width": 2,
+                "line_width_units": "pixels",
             },
             legend={
-                "title": "",
-                "values": [{"label": "Conservancy Boundary", "color": "#a9a9a9"}],
-                "sort": None,
-                "label_suffix": None,
+                "title": "Map layers",
+                "values": [{"label": "Conservancy boundary", "color": "#ffffff"}],
             },
+            zoom=False,
+            tooltip_columns=["Conservancy"],
             **(params.get("create_conservancy_layer") or {}),
         )
         .call()
     )
 
+    del name_conservancy_boundary
+
     create_parcels_layer = (
-        task(create_geojson_layer_1)
+        task(create_geojson_layer)
         .validate()
         .set_task_instance_id("create_parcels_layer")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -438,33 +524,84 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
-            geodataframe=load_mnc_parcels,
+            geodataframe=name_parcels,
             data_url=None,
             layer_style={
                 "filled": True,
                 "stroked": True,
-                "get_fill_color": [189, 183, 107, 60],
-                "get_line_color": [189, 183, 107, 255],
+                "get_fill_color": [240, 228, 140, 70],
+                "get_line_color": [240, 228, 140, 255],
                 "get_line_width": 1.5,
+                "line_width_units": "pixels",
             },
             legend={
-                "title": "Map Layers",
-                "values": [{"label": "Parcels", "color": "#bdb76b"}],
-                "sort": None,
-                "label_suffix": None,
+                "title": "Map layers",
+                "values": [{"label": "Parcels across the river", "color": "#f0e48c"}],
             },
+            zoom=False,
+            tooltip_columns=["Parcel", "Lease Code"],
             **(params.get("create_parcels_layer") or {}),
         )
         .call()
     )
+
+    del name_parcels
+
+    zoom_to_envelope = (
+        task(envelope_gdf)
+        .validate()
+        .set_task_instance_id("zoom_to_envelope")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            gdf=filter_mara_north,
+            expansion_factor=1.5,
+            **(params.get("zoom_to_envelope") or {}),
+        )
+        .call()
+    )
+
+    del filter_mara_north
+
+    gdf_image_extent = (
+        task(view_state_from_gdf_pydeck)
+        .validate()
+        .set_task_instance_id("gdf_image_extent")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            gdf=zoom_to_envelope,
+            pitch=0,
+            bearing=0,
+            max_zoom=15,
+            **(params.get("gdf_image_extent") or {}),
+        )
+        .call()
+    )
+
+    del zoom_to_envelope
 
     get_events_data = (
         task(get_events)
         # 🧪 validation omitted for mocked IO task (returns pre-loaded example data)
         .set_task_instance_id("get_events_data")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -472,6 +609,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
             client=er_client_name,
             time_range=time_range,
@@ -488,24 +626,24 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
                 "patrols",
             ],
             event_types=[],
-            raise_on_empty=True,
+            raise_on_empty=False,
             include_details=True,
             include_updates=False,
             include_related_events=False,
-            include_null_geometry=False,
+            include_null_geometry=True,
             include_display_values=False,
             force_point_geometry=True,
+            event_states=None,
             **(params.get("get_events_data") or {}),
         )
         .call()
     )
 
-    extract_event_date = (
-        task(extract_column_as_type)
-        .validate()
-        .set_task_instance_id("extract_event_date")
+    event_type_names = (
+        task(get_event_type_display_names_from_events)
+        # 🧪 validation omitted for mocked IO task (returns pre-loaded example data)
+        .set_task_instance_id("event_type_names")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -513,46 +651,150 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
+            client=er_client_name,
+            events_gdf=get_events_data,
+            append_category_names="duplicates",
+            **(params.get("event_type_names") or {}),
+        )
+        .call()
+    )
+
+    events_time_range = (
+        task(time_range_from_data)
+        .validate()
+        .set_task_instance_id("events_time_range")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            time_range=time_range,
             df=get_events_data,
-            column_name="time",
-            output_type="date",
-            output_column_name="date",
+            time_col="time",
+            **(params.get("events_time_range") or {}),
+        )
+        .call()
+    )
+
+    time_frequency = (
+        task(resolve_time_frequency)
+        .validate()
+        .set_task_instance_id("time_frequency")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(time_range=events_time_range, **(params.get("time_frequency") or {}))
+        .call()
+    )
+
+    tick_frequency = (
+        task(resolve_tick_frequency)
+        .validate()
+        .set_task_instance_id("tick_frequency")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            time_range=events_time_range,
+            time_frequency=time_frequency,
+            max_ticks=16,
+            **(params.get("tick_frequency") or {}),
+        )
+        .call()
+    )
+
+    del events_time_range
+
+    local_timezone = (
+        task(get_timezone_from_time_range)
+        .validate()
+        .set_task_instance_id("local_timezone")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                never,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(time_range=time_range, **(params.get("local_timezone") or {}))
+        .call()
+    )
+
+    local_event_time = (
+        task(convert_values_to_timezone)
+        .validate()
+        .set_task_instance_id("local_event_time")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            df=event_type_names,
+            timezone=local_timezone,
+            columns=["time"],
+            **(params.get("local_event_time") or {}),
+        )
+        .call()
+    )
+
+    del event_type_names, local_timezone
+
+    extract_event_date = (
+        task(decompose_datetime)
+        .validate()
+        .set_task_instance_id("extract_event_date")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            df=local_event_time,
+            datetime_column="time",
+            components=["date"],
+            remove_source=False,
+            column_prefix=None,
             **(params.get("extract_event_date") or {}),
         )
         .call()
     )
 
-    events_temporal = (
-        task(add_temporal_index)
-        .validate()
-        .set_task_instance_id("events_temporal")
-        .handle_errors()
-        .with_tracing()
-        .skipif(
-            conditions=[
-                any_is_empty_df,
-                any_dependency_skipped,
-            ],
-            unpack_depth=1,
-        )
-        .partial(
-            df=extract_event_date,
-            time_col="date",
-            groupers=groupers,
-            cast_to_datetime=True,
-            format="mixed",
-            **(params.get("events_temporal") or {}),
-        )
-        .call()
-    )
+    del local_event_time
 
     filter_events = (
         task(exclude_row_values)
         .validate()
         .set_task_instance_id("filter_events")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -560,8 +802,9 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
-            df=events_temporal,
+            df=extract_event_date,
             column="event_type",
             values=[
                 "distancecountwildlife_rep",
@@ -573,12 +816,13 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .call()
     )
 
-    total_events_recorded = (
-        task(summarize_df)
+    del extract_event_date
+
+    map_events = (
+        task(map_columns)
         .validate()
-        .set_task_instance_id("total_events_recorded")
+        .set_task_instance_id("map_events")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -586,28 +830,56 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
-            groupby_cols=["date"],
+            df=filter_events,
+            drop_columns=[],
+            retain_columns=["id", "time_date", "event_type_display"],
+            rename_columns={"time_date": "Date", "event_type_display": "Event Type"},
+            raise_if_not_found=False,
+            duplicate_strategy="suffix",
+            **(params.get("map_events") or {}),
+        )
+        .call()
+    )
+
+    del filter_events
+
+    events_per_day = (
+        task(summarize_df)
+        .validate()
+        .set_task_instance_id("events_per_day")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            df=map_events,
+            groupby_cols=["Date"],
             summary_params=[
                 {
-                    "display_name": "no_of_events",
+                    "display_name": "Events",
                     "aggregator": "nunique",
                     "column": "id",
+                    "decimal_places": 0,
                 }
             ],
             reset_index=True,
-            df=filter_events,
-            **(params.get("total_events_recorded") or {}),
+            **(params.get("events_per_day") or {}),
         )
         .call()
     )
 
-    persist_tevents_df = (
-        task(persist_df)
+    events_per_day_csv = (
+        task(set_index_column)
         .validate()
-        .set_task_instance_id("persist_tevents_df")
+        .set_task_instance_id("events_per_day_csv")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -615,22 +887,45 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
+        .partial(
+            df=events_per_day, column="Date", **(params.get("events_per_day_csv") or {})
+        )
+        .call()
+    )
+
+    persist_events_per_day = (
+        task(persist_df)
+        .validate()
+        .set_task_instance_id("persist_events_per_day")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
         .partial(
             root_path=os.environ["ECOSCOPE_WORKFLOWS_RESULTS"],
             filetype="csv",
-            df=total_events_recorded,
-            filename="total_events_recorded_by_date",
-            **(params.get("persist_tevents_df") or {}),
+            df=events_per_day_csv,
+            filename="events_per_day",
+            columns=None,
+            sanitize=False,
+            **(params.get("persist_events_per_day") or {}),
         )
         .call()
     )
 
-    total_events_type_recorded = (
+    del events_per_day_csv
+
+    events_per_day_by_type = (
         task(summarize_df)
         .validate()
-        .set_task_instance_id("total_events_type_recorded")
+        .set_task_instance_id("events_per_day_by_type")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -638,28 +933,31 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
-            groupby_cols=["date", "event_type"],
+            df=map_events,
+            groupby_cols=["Date", "Event Type"],
             summary_params=[
                 {
-                    "display_name": "no_of_events",
+                    "display_name": "Events",
                     "aggregator": "nunique",
                     "column": "id",
+                    "decimal_places": 0,
                 }
             ],
             reset_index=True,
-            df=filter_events,
-            **(params.get("total_events_type_recorded") or {}),
+            **(params.get("events_per_day_by_type") or {}),
         )
         .call()
     )
 
-    persist_summary_event_type = (
-        task(persist_df)
+    del map_events
+
+    events_by_type_csv = (
+        task(set_index_column)
         .validate()
-        .set_task_instance_id("persist_summary_event_type")
+        .set_task_instance_id("events_by_type_csv")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -667,22 +965,49 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
-            root_path=os.environ["ECOSCOPE_WORKFLOWS_RESULTS"],
-            filetype="csv",
-            df=total_events_type_recorded,
-            filename="total_events_recorded_by_type",
-            **(params.get("persist_summary_event_type") or {}),
+            df=events_per_day_by_type,
+            column="Date",
+            **(params.get("events_by_type_csv") or {}),
         )
         .call()
     )
+
+    del events_per_day_by_type
+
+    persist_events_by_type = (
+        task(persist_df)
+        .validate()
+        .set_task_instance_id("persist_events_by_type")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            root_path=os.environ["ECOSCOPE_WORKFLOWS_RESULTS"],
+            filetype="csv",
+            df=events_by_type_csv,
+            filename="events_per_day_by_type",
+            columns=None,
+            sanitize=False,
+            **(params.get("persist_events_by_type") or {}),
+        )
+        .call()
+    )
+
+    del events_by_type_csv
 
     draw_events_chart = (
-        task(draw_line_chart)
+        task(draw_time_series_line_chart)
         .validate()
         .set_task_instance_id("draw_events_chart")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -690,41 +1015,43 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
-            smoothing=None,
-            dataframe=total_events_recorded,
-            x_column="date",
-            y_column="no_of_events",
-            category_column=None,
-            line_kwargs={"shape": "linear", "color": "lightsteelblue"},
-            layout_kwargs={
-                "title": None,
-                "title_x": 0.01,
-                "title_y": 0.95,
+            dataframe=events_per_day,
+            x_axis="Date",
+            y_axis="Events",
+            agg_function="sum",
+            time_frequency=time_frequency,
+            tick_frequency=tick_frequency,
+            group_column=None,
+            group_order=None,
+            fill=False,
+            ascending=True,
+            color_column=None,
+            plot_style=None,
+            line_style={"shape": "linear", "width": 1.5, "color": "#2b6a99"},
+            layout_style={
+                "font_size": 12,
+                "font_color": "#1f2933",
+                "plot_bgcolor": "#f4f6f3",
                 "showlegend": False,
-                "fontsize": 10,
-                "fontcolor": "#222222",
-                "plot_bgcolor": "#f5f5f5",
-                "xaxis": {
-                    "title": "Date",
-                    "tickformat": "%Y-%m-%d",
-                    "tickangle": -45,
-                    "rangemode": "auto",
-                },
-                "yaxis": {"title": "Number of events", "tickformat": ".1f"},
                 "hovermode": "x unified",
+                "xaxis": {"title": "Date"},
+                "yaxis": {"title": "Events"},
             },
+            output_type="html",
             **(params.get("draw_events_chart") or {}),
         )
         .call()
     )
 
-    persist_total_events = (
+    del time_frequency, tick_frequency, events_per_day
+
+    persist_events_chart = (
         task(persist_text)
         .validate()
-        .set_task_instance_id("persist_total_events")
+        .set_task_instance_id("persist_events_chart")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -732,11 +1059,34 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
             root_path=os.environ["ECOSCOPE_WORKFLOWS_RESULTS"],
             text=draw_events_chart,
-            filename="total_events_recorded.html",
-            **(params.get("persist_total_events") or {}),
+            filename="events_recorded_chart.html",
+            **(params.get("persist_events_chart") or {}),
+        )
+        .call()
+    )
+
+    del draw_events_chart
+
+    events_chart_widget = (
+        task(create_plot_widget_single_view)
+        .validate()
+        .set_task_instance_id("events_chart_widget")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                never,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            title="Events Recorded",
+            data=persist_events_chart,
+            **(params.get("events_chart_widget") or {}),
         )
         .call()
     )
@@ -746,7 +1096,6 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .validate()
         .set_task_instance_id("convert_events_chart_png")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -754,114 +1103,31 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
             output_dir=os.environ["ECOSCOPE_WORKFLOWS_RESULTS"],
-            html_path=persist_total_events,
+            html_path=persist_events_chart,
             config={
                 "width": 1280,
                 "height": 720,
                 "full_page": False,
                 "device_scale_factor": 2.0,
-                "wait_for_timeout": 10,
+                "wait_for_timeout": 1,
                 "timeout": 0,
-                "max_concurrent_pages": 5,
+                "max_concurrent_pages": 1,
             },
             **(params.get("convert_events_chart_png") or {}),
         )
         .call()
     )
 
-    events_chart_widget = (
-        task(create_plot_widget_single_view)
-        .validate()
-        .set_task_instance_id("events_chart_widget")
-        .handle_errors()
-        .with_tracing()
-        .skipif(
-            conditions=[
-                any_is_empty_df,
-                any_dependency_skipped,
-            ],
-            unpack_depth=1,
-        )
-        .partial(
-            title="Total Events Recorded",
-            data=persist_total_events,
-            **(params.get("events_chart_widget") or {}),
-        )
-        .call()
-    )
+    del persist_events_chart
 
-    zoom_to_envelope = (
-        task(envelope_gdf)
-        .validate()
-        .set_task_instance_id("zoom_to_envelope")
-        .handle_errors()
-        .with_tracing()
-        .skipif(
-            conditions=[
-                any_is_empty_df,
-                any_dependency_skipped,
-            ],
-            unpack_depth=1,
-        )
-        .partial(gdf=filter_mara_north, **(params.get("zoom_to_envelope") or {}))
-        .call()
-    )
-
-    gdf_image_extent = (
-        task(compute_view_state_from_gdf)
-        .validate()
-        .set_task_instance_id("gdf_image_extent")
-        .handle_errors()
-        .with_tracing()
-        .skipif(
-            conditions=[
-                any_is_empty_df,
-                any_dependency_skipped,
-            ],
-            unpack_depth=1,
-        )
-        .partial(
-            pitch=0,
-            bearing=0,
-            max_zoom=15,
-            gdf=zoom_to_envelope,
-            **(params.get("gdf_image_extent") or {}),
-        )
-        .call()
-    )
-
-    filter_patrol_info_events = (
-        task(filter_df)
-        .validate()
-        .set_task_instance_id("filter_patrol_info_events")
-        .handle_errors()
-        .with_tracing()
-        .skipif(
-            conditions=[
-                any_is_empty_df,
-                any_dependency_skipped,
-            ],
-            unpack_depth=1,
-        )
-        .partial(
-            column_name="event_type",
-            op="equal",
-            value="patrol_info",
-            df=events_temporal,
-            reset_index=False,
-            **(params.get("filter_patrol_info_events") or {}),
-        )
-        .call()
-    )
-
-    process_patrol_events = (
-        task(process_events_details)
+    get_patrols_data = (
+        task(get_patrols)
         # 🧪 validation omitted for mocked IO task (returns pre-loaded example data)
-        .set_task_instance_id("process_patrol_events")
+        .set_task_instance_id("get_patrols_data")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -869,22 +1135,25 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
-            df=filter_patrol_info_events,
             client=er_client_name,
-            map_to_titles=True,
-            ordered=True,
-            **(params.get("process_patrol_events") or {}),
+            time_range=time_range,
+            patrol_types=[],
+            status=["done"],
+            raise_on_empty=False,
+            patrols_overlap_daterange=True,
+            sub_page_size=None,
+            **(params.get("get_patrols_data") or {}),
         )
         .call()
     )
 
-    normalize_patrols = (
-        task(normalize_json_column)
-        .validate()
-        .set_task_instance_id("normalize_patrols")
+    get_patrol_legs = (
+        task(get_patrol_segments_from_patrols_df)
+        # 🧪 validation omitted for mocked IO task (returns pre-loaded example data)
+        .set_task_instance_id("get_patrol_legs")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -892,22 +1161,46 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
-            column="event_details",
-            df=process_patrol_events,
-            skip_if_not_exists=True,
-            sort_columns=True,
-            **(params.get("normalize_patrols") or {}),
+            patrols_df=get_patrols_data,
+            time_range=time_range,
+            truncate_to_time_range=False,
+            raise_on_empty=False,
+            **(params.get("get_patrol_legs") or {}),
         )
         .call()
     )
 
-    drop_patrol_prefix = (
-        task(drop_column_prefix)
+    patrol_details = (
+        task(get_patrol_details)
         .validate()
-        .set_task_instance_id("drop_patrol_prefix")
+        .set_task_instance_id("patrol_details")
         .handle_errors()
+        .skipif(
+            conditions=[
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
         .with_tracing()
+        .partial(
+            patrol_legs=get_patrol_legs,
+            events=get_events_data,
+            form_event_types=["patrol_info", "patrol_information"],
+            readable_codes=True,
+            **(params.get("patrol_details") or {}),
+        )
+        .call()
+    )
+
+    del get_events_data, get_patrol_legs
+
+    patrol_details_filled = (
+        task(fill_na)
+        .validate()
+        .set_task_instance_id("patrol_details_filled")
+        .handle_errors()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -915,44 +1208,21 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
-        .partial(
-            df=normalize_patrols,
-            prefix="event_details__",
-            duplicate_strategy="keep_original",
-            **(params.get("drop_patrol_prefix") or {}),
-        )
-        .call()
-    )
-
-    persist_events = (
-        task(persist_df)
-        .validate()
-        .set_task_instance_id("persist_events")
-        .handle_errors()
         .with_tracing()
-        .skipif(
-            conditions=[
-                any_is_empty_df,
-                any_dependency_skipped,
-            ],
-            unpack_depth=1,
-        )
         .partial(
-            root_path=os.environ["ECOSCOPE_WORKFLOWS_RESULTS"],
-            filetype="csv",
-            filename="patrol_events",
-            df=drop_patrol_prefix,
-            **(params.get("persist_events") or {}),
+            df=patrol_details,
+            value="Not recorded",
+            columns=["transport_type", "patrol_purpose"],
+            **(params.get("patrol_details_filled") or {}),
         )
         .call()
     )
 
-    rename_patrol_info = (
+    patrol_detail_columns = (
         task(map_columns)
         .validate()
-        .set_task_instance_id("rename_patrol_info")
+        .set_task_instance_id("patrol_detail_columns")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -960,28 +1230,26 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
-            raise_if_not_found=True,
+            df=patrol_details_filled,
             drop_columns=[],
-            retain_columns=[],
-            rename_columns={
-                "patrols": "patrol_id",
-                "Participants": "participants",
-                "Patrol Purpose": "patrol_purpose",
-                "Transport Type": "transport_type",
-            },
-            df=drop_patrol_prefix,
-            **(params.get("rename_patrol_info") or {}),
+            retain_columns=["patrol_id", "transport_type", "patrol_purpose"],
+            rename_columns={},
+            raise_if_not_found=False,
+            duplicate_strategy="suffix",
+            **(params.get("patrol_detail_columns") or {}),
         )
         .call()
     )
 
-    patrol_info_summary = (
-        task(summarize_df)
+    del patrol_details_filled
+
+    patrols_with_details = (
+        task(merge_two_dataframes)
         .validate()
-        .set_task_instance_id("patrol_info_summary")
+        .set_task_instance_id("patrols_with_details")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -989,31 +1257,59 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
+            left=get_patrols_data,
+            right=patrol_detail_columns,
+            how="inner",
+            on=None,
+            left_on="id",
+            right_on="patrol_id",
+            left_index=False,
+            right_index=False,
+            fillna_value=None,
+            **(params.get("patrols_with_details") or {}),
+        )
+        .call()
+    )
+
+    del get_patrols_data
+
+    patrols_by_purpose = (
+        task(summarize_df)
+        .validate()
+        .set_task_instance_id("patrols_by_purpose")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            df=patrols_with_details,
             groupby_cols=["patrol_purpose"],
             summary_params=[
                 {
-                    "display_name": "number_of_patrols",
+                    "display_name": "Patrols",
                     "aggregator": "nunique",
                     "column": "id",
-                    "original_unit": None,
-                    "new_unit": None,
                     "decimal_places": 0,
                 }
             ],
             reset_index=True,
-            df=rename_patrol_info,
-            **(params.get("patrol_info_summary") or {}),
+            **(params.get("patrols_by_purpose") or {}),
         )
         .call()
     )
 
-    persist_patrol_df = (
-        task(persist_df)
+    rename_patrols_by_purpose = (
+        task(map_columns)
         .validate()
-        .set_task_instance_id("persist_patrol_df")
+        .set_task_instance_id("rename_patrols_by_purpose")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -1021,49 +1317,99 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
+        .partial(
+            df=patrols_by_purpose,
+            drop_columns=[],
+            retain_columns=[],
+            rename_columns={"patrol_purpose": "Patrol Purpose"},
+            raise_if_not_found=False,
+            duplicate_strategy="suffix",
+            **(params.get("rename_patrols_by_purpose") or {}),
+        )
+        .call()
+    )
+
+    del patrols_by_purpose
+
+    sort_patrols_by_purpose = (
+        task(sort_values)
+        .validate()
+        .set_task_instance_id("sort_patrols_by_purpose")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            df=rename_patrols_by_purpose,
+            column_name="Patrols",
+            ascending=False,
+            na_position="last",
+            **(params.get("sort_patrols_by_purpose") or {}),
+        )
+        .call()
+    )
+
+    del rename_patrols_by_purpose
+
+    patrols_by_purpose_csv = (
+        task(set_index_column)
+        .validate()
+        .set_task_instance_id("patrols_by_purpose_csv")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            df=sort_patrols_by_purpose,
+            column="Patrol Purpose",
+            **(params.get("patrols_by_purpose_csv") or {}),
+        )
+        .call()
+    )
+
+    persist_patrols_by_purpose = (
+        task(persist_df)
+        .validate()
+        .set_task_instance_id("persist_patrols_by_purpose")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
         .partial(
             root_path=os.environ["ECOSCOPE_WORKFLOWS_RESULTS"],
             filetype="csv",
-            filename="patrol_purpose_summary",
-            df=patrol_info_summary,
-            **(params.get("persist_patrol_df") or {}),
+            df=patrols_by_purpose_csv,
+            filename="patrols_by_purpose",
+            columns=None,
+            sanitize=False,
+            **(params.get("persist_patrols_by_purpose") or {}),
         )
         .call()
     )
 
-    rename_patrol_summary_display = (
-        task(map_columns)
-        .validate()
-        .set_task_instance_id("rename_patrol_summary_display")
-        .handle_errors()
-        .with_tracing()
-        .skipif(
-            conditions=[
-                any_is_empty_df,
-                any_dependency_skipped,
-            ],
-            unpack_depth=1,
-        )
-        .partial(
-            raise_if_not_found=True,
-            drop_columns=[],
-            retain_columns=[],
-            rename_columns={
-                "patrol_purpose": "Patrol Purpose",
-                "number_of_patrols": "Number of Patrols",
-            },
-            df=patrol_info_summary,
-            **(params.get("rename_patrol_summary_display") or {}),
-        )
-        .call()
-    )
+    del patrols_by_purpose_csv
 
-    patrol_summary_table_html = (
+    patrols_by_purpose_table_html = (
         task(draw_table)
         .validate()
-        .set_task_instance_id("patrol_summary_table_html")
+        .set_task_instance_id("patrols_by_purpose_table_html")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -1071,27 +1417,28 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
-            dataframe=rename_patrol_summary_display,
+            dataframe=sort_patrols_by_purpose,
             columns=None,
             table_config={
                 "enable_sorting": True,
                 "enable_filtering": True,
-                "enable_download": False,
+                "enable_download": True,
                 "hide_header": False,
             },
-            widget_id="Patrol Purpose Summary",
-            **(params.get("patrol_summary_table_html") or {}),
+            **(params.get("patrols_by_purpose_table_html") or {}),
         )
         .call()
     )
 
-    patrol_summary_table_url = (
+    del sort_patrols_by_purpose
+
+    patrols_by_purpose_table_url = (
         task(persist_text)
         .validate()
-        .set_task_instance_id("patrol_summary_table_url")
+        .set_task_instance_id("patrols_by_purpose_table_url")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -1099,130 +1446,45 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
             root_path=os.environ["ECOSCOPE_WORKFLOWS_RESULTS"],
-            text=patrol_summary_table_html,
-            filename="patrol_purpose_summary_table.html",
-            **(params.get("patrol_summary_table_url") or {}),
+            text=patrols_by_purpose_table_html,
+            filename="patrols_by_purpose.html",
+            **(params.get("patrols_by_purpose_table_url") or {}),
         )
         .call()
     )
 
-    patrol_summary_table_widget = (
+    del patrols_by_purpose_table_html
+
+    patrols_by_purpose_widget = (
         task(create_table_widget_single_view)
         .validate()
-        .set_task_instance_id("patrol_summary_table_widget")
+        .set_task_instance_id("patrols_by_purpose_widget")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
-                any_is_empty_df,
-                any_dependency_skipped,
+                never,
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
-            title="Patrol Purpose Summary",
-            data=patrol_summary_table_url,
-            **(params.get("patrol_summary_table_widget") or {}),
+            title="Patrols by Purpose",
+            data=patrols_by_purpose_table_url,
+            **(params.get("patrols_by_purpose_widget") or {}),
         )
         .call()
     )
 
-    filter_null_patrols = (
-        task(filter_notna)
-        .validate()
-        .set_task_instance_id("filter_null_patrols")
-        .handle_errors()
-        .with_tracing()
-        .skipif(
-            conditions=[
-                any_is_empty_df,
-                any_dependency_skipped,
-            ],
-            unpack_depth=1,
-        )
-        .partial(
-            df=rename_patrol_info,
-            column_names=["patrol_id"],
-            **(params.get("filter_null_patrols") or {}),
-        )
-        .call()
-    )
-
-    fill_transport_type = (
-        task(fill_missing_values)
-        .validate()
-        .set_task_instance_id("fill_transport_type")
-        .handle_errors()
-        .with_tracing()
-        .skipif(
-            conditions=[
-                any_is_empty_df,
-                any_dependency_skipped,
-            ],
-            unpack_depth=1,
-        )
-        .partial(
-            df=filter_null_patrols,
-            value="Undefined",
-            subset=["transport_type"],
-            **(params.get("fill_transport_type") or {}),
-        )
-        .call()
-    )
-
-    explode_patrol_id = (
-        task(explode)
-        .validate()
-        .set_task_instance_id("explode_patrol_id")
-        .handle_errors()
-        .with_tracing()
-        .skipif(
-            conditions=[
-                any_is_empty_df,
-                any_dependency_skipped,
-            ],
-            unpack_depth=1,
-        )
-        .partial(
-            df=fill_transport_type,
-            column_name="patrol_id",
-            ignore_index=True,
-            **(params.get("explode_patrol_id") or {}),
-        )
-        .call()
-    )
-
-    get_patrol_event_values = (
-        task(get_patrol_values)
-        .validate()
-        .set_task_instance_id("get_patrol_event_values")
-        .handle_errors()
-        .with_tracing()
-        .skipif(
-            conditions=[
-                any_is_empty_df,
-                any_dependency_skipped,
-            ],
-            unpack_depth=1,
-        )
-        .partial(
-            events_df=explode_patrol_id,
-            patrols_column="patrol_id",
-            client=er_client_name,
-            max_workers=10,
-            **(params.get("get_patrol_event_values") or {}),
-        )
-        .call()
-    )
+    del patrols_by_purpose_table_url
 
     get_patrol_obs = (
         task(get_patrol_observations_from_patrols_df)
         # 🧪 validation omitted for mocked IO task (returns pre-loaded example data)
         .set_task_instance_id("get_patrol_obs")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -1230,53 +1492,25 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
             client=er_client_name,
-            patrols_df=get_patrol_event_values,
+            patrols_df=patrols_with_details,
             include_patrol_details=True,
-            raise_on_empty=True,
+            raise_on_empty=False,
             sub_page_size=100,
             **(params.get("get_patrol_obs") or {}),
         )
         .call()
     )
 
-    join_patrol_df = (
-        task(map_columns)
-        .validate()
-        .set_task_instance_id("join_patrol_df")
-        .handle_errors()
-        .with_tracing()
-        .skipif(
-            conditions=[
-                any_is_empty_df,
-                any_dependency_skipped,
-            ],
-            unpack_depth=1,
-        )
-        .partial(
-            df=explode_patrol_id,
-            drop_columns=[],
-            retain_columns=[
-                "id",
-                "patrol_id",
-                "participants",
-                "patrol_purpose",
-                "transport_type",
-            ],
-            rename_columns={},
-            raise_if_not_found=False,
-            **(params.get("join_patrol_df") or {}),
-        )
-        .call()
-    )
+    del er_client_name
 
-    merge_patrol_df_obs = (
+    obs_with_details = (
         task(merge_two_dataframes)
         .validate()
-        .set_task_instance_id("merge_patrol_df_obs")
+        .set_task_instance_id("obs_with_details")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -1284,49 +1518,29 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
             left=get_patrol_obs,
-            right=join_patrol_df,
+            right=patrol_detail_columns,
+            how="inner",
             on="patrol_id",
             left_on=None,
             right_on=None,
             left_index=False,
             right_index=False,
             fillna_value=None,
-            how="inner",
-            **(params.get("merge_patrol_df_obs") or {}),
+            **(params.get("obs_with_details") or {}),
         )
         .call()
     )
 
-    explode_participants = (
-        task(explode)
-        .validate()
-        .set_task_instance_id("explode_participants")
-        .handle_errors()
-        .with_tracing()
-        .skipif(
-            conditions=[
-                any_is_empty_df,
-                any_dependency_skipped,
-            ],
-            unpack_depth=1,
-        )
-        .partial(
-            df=merge_patrol_df_obs,
-            ignore_index=True,
-            column_name="participants",
-            **(params.get("explode_participants") or {}),
-        )
-        .call()
-    )
+    del patrol_detail_columns, get_patrol_obs
 
     obs_relocs = (
         task(process_relocations)
         .validate()
         .set_task_instance_id("obs_relocs")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -1334,8 +1548,9 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
-            observations=explode_participants,
+            observations=obs_with_details,
             relocs_columns=[
                 "extra__id",
                 "extra__created_at",
@@ -1345,17 +1560,14 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
                 "fixtime",
                 "junk_status",
                 "patrol_id",
-                "patrol_title",
+                "patrol_segment_id",
                 "patrol_serial_number",
                 "patrol_start_time",
                 "patrol_end_time",
-                "patrol_type",
-                "patrol_status",
-                "patrol_subject",
                 "patrol_type__value",
-                "participants",
-                "patrol_purpose",
+                "patrol_subject",
                 "transport_type",
+                "patrol_purpose",
             ],
             filter_point_coords=[
                 {"x": 180.0, "y": 90.0},
@@ -1367,107 +1579,13 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .call()
     )
 
-    persist_relocs = (
-        task(persist_df)
-        .validate()
-        .set_task_instance_id("persist_relocs")
-        .handle_errors()
-        .with_tracing()
-        .skipif(
-            conditions=[
-                any_is_empty_df,
-                any_dependency_skipped,
-            ],
-            unpack_depth=1,
-        )
-        .partial(
-            root_path=os.environ["ECOSCOPE_WORKFLOWS_RESULTS"],
-            filetype="geoparquet",
-            filename="patrol_relocations",
-            df=obs_relocs,
-            **(params.get("persist_relocs") or {}),
-        )
-        .call()
-    )
+    del obs_with_details
 
-    filter_foot_patrols = (
-        task(filter_df)
-        .validate()
-        .set_task_instance_id("filter_foot_patrols")
-        .handle_errors()
-        .with_tracing()
-        .skipif(
-            conditions=[
-                any_is_empty_df,
-                any_dependency_skipped,
-            ],
-            unpack_depth=1,
-        )
-        .partial(
-            column_name="transport_type",
-            op="equal",
-            value="Foot",
-            df=obs_relocs,
-            reset_index=True,
-            **(params.get("filter_foot_patrols") or {}),
-        )
-        .call()
-    )
-
-    filter_vehicle_patrols = (
-        task(filter_df)
-        .validate()
-        .set_task_instance_id("filter_vehicle_patrols")
-        .handle_errors()
-        .with_tracing()
-        .skipif(
-            conditions=[
-                any_is_empty_df,
-                any_dependency_skipped,
-            ],
-            unpack_depth=1,
-        )
-        .partial(
-            column_name="transport_type",
-            op="equal",
-            value="Vehicle",
-            df=obs_relocs,
-            reset_index=False,
-            **(params.get("filter_vehicle_patrols") or {}),
-        )
-        .call()
-    )
-
-    filter_motor_patrols = (
-        task(filter_df)
-        .validate()
-        .set_task_instance_id("filter_motor_patrols")
-        .handle_errors()
-        .with_tracing()
-        .skipif(
-            conditions=[
-                any_is_empty_df,
-                any_dependency_skipped,
-            ],
-            unpack_depth=1,
-        )
-        .partial(
-            column_name="transport_type",
-            op="equal",
-            value="Motorbike",
-            df=obs_relocs,
-            reset_index=False,
-            **(params.get("filter_motor_patrols") or {}),
-        )
-        .call()
-    )
-
-    vehicle_trajs = (
+    patrol_trajs = (
         task(relocations_to_trajectory)
         .validate()
-        .set_task_instance_id("vehicle_trajs")
+        .set_task_instance_id("patrol_trajs")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -1475,155 +1593,65 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
-        .partial(
-            relocations=filter_vehicle_patrols,
-            trajectory_segment_filter={
-                "min_length_meters": 0.35,
-                "max_length_meters": 5000.0,
-                "max_time_secs": 18000.0,
-                "min_time_secs": 1.0,
-                "max_speed_kmhr": 100.0,
-                "min_speed_kmhr": 10.0,
-            },
-            **(params.get("vehicle_trajs") or {}),
-        )
-        .call()
-    )
-
-    motor_trajs = (
-        task(relocations_to_trajectory)
-        .validate()
-        .set_task_instance_id("motor_trajs")
-        .handle_errors()
         .with_tracing()
-        .skipif(
-            conditions=[
-                any_is_empty_df,
-                any_dependency_skipped,
-            ],
-            unpack_depth=1,
-        )
         .partial(
-            relocations=filter_motor_patrols,
-            trajectory_segment_filter={
-                "min_length_meters": 0.35,
-                "max_length_meters": 5000.0,
-                "max_time_secs": 18000.0,
-                "min_time_secs": 1.0,
-                "max_speed_kmhr": 100.0,
-                "min_speed_kmhr": 10.0,
-            },
-            **(params.get("motor_trajs") or {}),
-        )
-        .call()
-    )
-
-    foot_trajs = (
-        task(relocations_to_trajectory)
-        .validate()
-        .set_task_instance_id("foot_trajs")
-        .handle_errors()
-        .with_tracing()
-        .skipif(
-            conditions=[
-                any_is_empty_df,
-                any_dependency_skipped,
-            ],
-            unpack_depth=1,
-        )
-        .partial(
-            relocations=filter_foot_patrols,
+            relocations=obs_relocs,
             trajectory_segment_filter={
                 "min_length_meters": 0.001,
                 "max_length_meters": 5000.0,
-                "max_time_secs": 14400.0,
                 "min_time_secs": 1.0,
-                "max_speed_kmhr": 9.0,
+                "max_time_secs": 18000.0,
                 "min_speed_kmhr": 0.5,
+                "max_speed_kmhr": 100.0,
             },
-            **(params.get("foot_trajs") or {}),
-        )
-        .call()
-    )
-
-    temporal_foot_traj = (
-        task(add_temporal_index)
-        .validate()
-        .set_task_instance_id("temporal_foot_traj")
-        .handle_errors()
-        .with_tracing()
-        .skipif(
-            conditions=[
-                any_is_empty_df,
-                any_dependency_skipped,
+            trajectory_segment_filter_overrides=[
+                {
+                    "key": "Foot",
+                    "filter": {
+                        "min_length_meters": 0.001,
+                        "max_length_meters": 5000.0,
+                        "min_time_secs": 1.0,
+                        "max_time_secs": 14400.0,
+                        "min_speed_kmhr": 0.5,
+                        "max_speed_kmhr": 9.0,
+                    },
+                },
+                {
+                    "key": "Vehicle",
+                    "filter": {
+                        "min_length_meters": 0.35,
+                        "max_length_meters": 5000.0,
+                        "min_time_secs": 1.0,
+                        "max_time_secs": 18000.0,
+                        "min_speed_kmhr": 10.0,
+                        "max_speed_kmhr": 100.0,
+                    },
+                },
+                {
+                    "key": "Motorbike",
+                    "filter": {
+                        "min_length_meters": 0.35,
+                        "max_length_meters": 5000.0,
+                        "min_time_secs": 1.0,
+                        "max_time_secs": 18000.0,
+                        "min_speed_kmhr": 10.0,
+                        "max_speed_kmhr": 100.0,
+                    },
+                },
             ],
-            unpack_depth=1,
-        )
-        .partial(
-            df=foot_trajs,
-            time_col="segment_start",
-            groupers=groupers,
-            cast_to_datetime=True,
-            format="mixed",
-            **(params.get("temporal_foot_traj") or {}),
+            trajectory_segment_filter_override_column="transport_type",
+            **(params.get("patrol_trajs") or {}),
         )
         .call()
     )
 
-    temporal_vehicle_traj = (
-        task(add_temporal_index)
-        .validate()
-        .set_task_instance_id("temporal_vehicle_traj")
-        .handle_errors()
-        .with_tracing()
-        .skipif(
-            conditions=[
-                any_is_empty_df,
-                any_dependency_skipped,
-            ],
-            unpack_depth=1,
-        )
-        .partial(
-            df=vehicle_trajs,
-            time_col="segment_start",
-            groupers=groupers,
-            cast_to_datetime=True,
-            format="mixed",
-            **(params.get("temporal_vehicle_traj") or {}),
-        )
-        .call()
-    )
+    del obs_relocs
 
-    temporal_motor_traj = (
-        task(add_temporal_index)
-        .validate()
-        .set_task_instance_id("temporal_motor_traj")
-        .handle_errors()
-        .with_tracing()
-        .skipif(
-            conditions=[
-                any_is_empty_df,
-                any_dependency_skipped,
-            ],
-            unpack_depth=1,
-        )
-        .partial(
-            df=motor_trajs,
-            time_col="segment_start",
-            groupers=groupers,
-            cast_to_datetime=True,
-            format="mixed",
-            **(params.get("temporal_motor_traj") or {}),
-        )
-        .call()
-    )
-
-    rename_foot_trajs = (
+    rename_trajs = (
         task(map_columns)
         .validate()
-        .set_task_instance_id("rename_foot_trajs")
+        .set_task_instance_id("rename_trajs")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -1631,119 +1659,82 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
-            raise_if_not_found=True,
+            df=patrol_trajs,
             drop_columns=[],
             retain_columns=[],
             rename_columns={
-                "extra__created_at": "created_at",
-                "extra__id": "id",
-                "extra__participants": "participants",
-                "extra__patrol_end_time": "patrol_end_time",
                 "extra__patrol_id": "patrol_id",
-                "extra__patrol_purpose": "patrol_purpose",
-                "extra__patrol_serial_number": "patrol_serial_number",
-                "extra__patrol_start_time": "patrol_start_time",
-                "extra__patrol_status": "patrol_status",
-                "extra__patrol_subject": "patrol_subject",
-                "extra__patrol_title": "patrol_title",
-                "extra__patrol_type": "patrol_type",
-                "extra__patrol_type__value": "patrol_type_value",
-                "extra__subject_id": "subject_id",
+                "extra__patrol_segment_id": "patrol_segment_id",
                 "extra__transport_type": "transport_type",
-            },
-            df=temporal_foot_traj,
-            **(params.get("rename_foot_trajs") or {}),
-        )
-        .call()
-    )
-
-    rename_vehicle_trajs = (
-        task(map_columns)
-        .validate()
-        .set_task_instance_id("rename_vehicle_trajs")
-        .handle_errors()
-        .with_tracing()
-        .skipif(
-            conditions=[
-                any_is_empty_df,
-                any_dependency_skipped,
-            ],
-            unpack_depth=1,
-        )
-        .partial(
-            raise_if_not_found=True,
-            drop_columns=[],
-            retain_columns=[],
-            rename_columns={
-                "extra__created_at": "created_at",
-                "extra__id": "id",
-                "extra__participants": "participants",
-                "extra__patrol_end_time": "patrol_end_time",
-                "extra__patrol_id": "patrol_id",
                 "extra__patrol_purpose": "patrol_purpose",
-                "extra__patrol_serial_number": "patrol_serial_number",
-                "extra__patrol_start_time": "patrol_start_time",
-                "extra__patrol_status": "patrol_status",
                 "extra__patrol_subject": "patrol_subject",
-                "extra__patrol_title": "patrol_title",
-                "extra__patrol_type": "patrol_type",
-                "extra__patrol_type__value": "patrol_type_value",
-                "extra__subject_id": "subject_id",
-                "extra__transport_type": "transport_type",
-            },
-            df=temporal_vehicle_traj,
-            **(params.get("rename_vehicle_trajs") or {}),
-        )
-        .call()
-    )
-
-    rename_motor_trajs = (
-        task(map_columns)
-        .validate()
-        .set_task_instance_id("rename_motor_trajs")
-        .handle_errors()
-        .with_tracing()
-        .skipif(
-            conditions=[
-                any_is_empty_df,
-                any_dependency_skipped,
-            ],
-            unpack_depth=1,
-        )
-        .partial(
-            raise_if_not_found=True,
-            drop_columns=[],
-            retain_columns=[],
-            rename_columns={
-                "extra__created_at": "created_at",
-                "extra__id": "id",
-                "extra__participants": "participants",
-                "extra__patrol_end_time": "patrol_end_time",
-                "extra__patrol_id": "patrol_id",
-                "extra__patrol_purpose": "patrol_purpose",
                 "extra__patrol_serial_number": "patrol_serial_number",
-                "extra__patrol_start_time": "patrol_start_time",
-                "extra__patrol_status": "patrol_status",
-                "extra__patrol_subject": "patrol_subject",
-                "extra__patrol_title": "patrol_title",
-                "extra__patrol_type": "patrol_type",
-                "extra__patrol_type__value": "patrol_type_value",
-                "extra__subject_id": "subject_id",
-                "extra__transport_type": "transport_type",
+                "extra__patrol_type__value": "patrol_type",
             },
-            df=temporal_motor_traj,
-            **(params.get("rename_motor_trajs") or {}),
+            raise_if_not_found=False,
+            duplicate_strategy="suffix",
+            **(params.get("rename_trajs") or {}),
         )
         .call()
     )
 
-    foot_patrol_metrics = (
+    del patrol_trajs
+
+    get_patrol_legs_in_range = (
+        task(get_patrol_segments_from_patrols_df)
+        # 🧪 validation omitted for mocked IO task (returns pre-loaded example data)
+        .set_task_instance_id("get_patrol_legs_in_range")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            patrols_df=patrols_with_details,
+            time_range=time_range,
+            truncate_to_time_range=True,
+            raise_on_empty=False,
+            **(params.get("get_patrol_legs_in_range") or {}),
+        )
+        .call()
+    )
+
+    del patrols_with_details
+
+    patrol_tracks = (
+        task(clip_patrol_tracks_to_legs)
+        .validate()
+        .set_task_instance_id("patrol_tracks")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            trajectories=rename_trajs,
+            legs=get_patrol_legs_in_range,
+            **(params.get("patrol_tracks") or {}),
+        )
+        .call()
+    )
+
+    del rename_trajs, get_patrol_legs_in_range
+
+    effort_by_transport = (
         task(summarize_df)
         .validate()
-        .set_task_instance_id("foot_patrol_metrics")
+        .set_task_instance_id("effort_by_transport")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -1751,1334 +1742,45 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
-            groupby_cols=["patrol_type_value"],
+            df=patrol_tracks,
+            groupby_cols=["transport_type"],
             summary_params=[
                 {
-                    "display_name": "no_of_patrols",
+                    "display_name": "Patrols",
                     "aggregator": "nunique",
                     "column": "patrol_id",
-                },
-                {
-                    "display_name": "distance_km",
-                    "aggregator": "sum",
-                    "column": "dist_meters",
-                    "original_unit": "m",
-                    "new_unit": "km",
-                },
-                {
-                    "display_name": "duration_hrs",
-                    "aggregator": "sum",
-                    "column": "timespan_seconds",
-                    "original_unit": "s",
-                    "new_unit": "h",
-                },
-                {
-                    "display_name": "average_speed",
-                    "aggregator": "mean",
-                    "column": "speed_kmhr",
-                },
-            ],
-            reset_index=True,
-            df=rename_foot_trajs,
-            **(params.get("foot_patrol_metrics") or {}),
-        )
-        .call()
-    )
-
-    persist_foot_df = (
-        task(persist_df)
-        .validate()
-        .set_task_instance_id("persist_foot_df")
-        .handle_errors()
-        .with_tracing()
-        .skipif(
-            conditions=[
-                any_is_empty_df,
-                any_dependency_skipped,
-            ],
-            unpack_depth=1,
-        )
-        .partial(
-            root_path=os.environ["ECOSCOPE_WORKFLOWS_RESULTS"],
-            filetype="csv",
-            filename="foot_patrol_efforts",
-            df=foot_patrol_metrics,
-            **(params.get("persist_foot_df") or {}),
-        )
-        .call()
-    )
-
-    vehicle_patrol_metrics = (
-        task(summarize_df)
-        .validate()
-        .set_task_instance_id("vehicle_patrol_metrics")
-        .handle_errors()
-        .with_tracing()
-        .skipif(
-            conditions=[
-                any_is_empty_df,
-                any_dependency_skipped,
-            ],
-            unpack_depth=1,
-        )
-        .partial(
-            groupby_cols=["patrol_type_value"],
-            summary_params=[
-                {
-                    "display_name": "no_of_patrols",
-                    "aggregator": "nunique",
-                    "column": "patrol_id",
-                },
-                {
-                    "display_name": "distance_km",
-                    "aggregator": "sum",
-                    "column": "dist_meters",
-                    "original_unit": "m",
-                    "new_unit": "km",
-                },
-                {
-                    "display_name": "duration_hrs",
-                    "aggregator": "sum",
-                    "column": "timespan_seconds",
-                    "original_unit": "s",
-                    "new_unit": "h",
-                },
-                {
-                    "display_name": "average_speed",
-                    "aggregator": "mean",
-                    "column": "speed_kmhr",
-                },
-            ],
-            reset_index=True,
-            df=rename_vehicle_trajs,
-            **(params.get("vehicle_patrol_metrics") or {}),
-        )
-        .call()
-    )
-
-    persist_vehicle_df = (
-        task(persist_df)
-        .validate()
-        .set_task_instance_id("persist_vehicle_df")
-        .handle_errors()
-        .with_tracing()
-        .skipif(
-            conditions=[
-                any_is_empty_df,
-                any_dependency_skipped,
-            ],
-            unpack_depth=1,
-        )
-        .partial(
-            root_path=os.environ["ECOSCOPE_WORKFLOWS_RESULTS"],
-            filetype="csv",
-            df=vehicle_patrol_metrics,
-            filename="vehicle_patrol_efforts",
-            **(params.get("persist_vehicle_df") or {}),
-        )
-        .call()
-    )
-
-    motor_patrol_metrics = (
-        task(summarize_df)
-        .validate()
-        .set_task_instance_id("motor_patrol_metrics")
-        .handle_errors()
-        .with_tracing()
-        .skipif(
-            conditions=[
-                any_is_empty_df,
-                any_dependency_skipped,
-            ],
-            unpack_depth=1,
-        )
-        .partial(
-            groupby_cols=["patrol_type_value"],
-            summary_params=[
-                {
-                    "display_name": "no_of_patrols",
-                    "aggregator": "nunique",
-                    "column": "patrol_id",
-                },
-                {
-                    "display_name": "distance_km",
-                    "aggregator": "sum",
-                    "column": "dist_meters",
-                    "original_unit": "m",
-                    "new_unit": "km",
-                },
-                {
-                    "display_name": "duration_hrs",
-                    "aggregator": "sum",
-                    "column": "timespan_seconds",
-                    "original_unit": "s",
-                    "new_unit": "h",
-                },
-                {
-                    "display_name": "average_speed",
-                    "aggregator": "mean",
-                    "column": "speed_kmhr",
-                },
-            ],
-            reset_index=True,
-            df=rename_motor_trajs,
-            **(params.get("motor_patrol_metrics") or {}),
-        )
-        .call()
-    )
-
-    persist_motor_df = (
-        task(persist_df)
-        .validate()
-        .set_task_instance_id("persist_motor_df")
-        .handle_errors()
-        .with_tracing()
-        .skipif(
-            conditions=[
-                any_is_empty_df,
-                any_dependency_skipped,
-            ],
-            unpack_depth=1,
-        )
-        .partial(
-            root_path=os.environ["ECOSCOPE_WORKFLOWS_RESULTS"],
-            filetype="csv",
-            df=motor_patrol_metrics,
-            filename="motorbike_patrol_efforts",
-            **(params.get("persist_motor_df") or {}),
-        )
-        .call()
-    )
-
-    foot_patrol_coverage = (
-        task(create_patrol_coverage_grid)
-        .validate()
-        .set_task_instance_id("foot_patrol_coverage")
-        .handle_errors()
-        .with_tracing()
-        .skipif(
-            conditions=[
-                any_is_empty_df,
-                any_dependency_skipped,
-            ],
-            unpack_depth=1,
-        )
-        .partial(
-            trajs=rename_foot_trajs,
-            aoi=filter_conservancy_boundary,
-            grid_cell_size=1000,
-            keep_empty_cells=False,
-            **(params.get("foot_patrol_coverage") or {}),
-        )
-        .call()
-    )
-
-    vehicle_patrol_coverage = (
-        task(create_patrol_coverage_grid)
-        .validate()
-        .set_task_instance_id("vehicle_patrol_coverage")
-        .handle_errors()
-        .with_tracing()
-        .skipif(
-            conditions=[
-                any_is_empty_df,
-                any_dependency_skipped,
-            ],
-            unpack_depth=1,
-        )
-        .partial(
-            trajs=rename_vehicle_trajs,
-            aoi=filter_conservancy_boundary,
-            grid_cell_size=1000,
-            keep_empty_cells=False,
-            **(params.get("vehicle_patrol_coverage") or {}),
-        )
-        .call()
-    )
-
-    motor_patrol_coverage = (
-        task(create_patrol_coverage_grid)
-        .validate()
-        .set_task_instance_id("motor_patrol_coverage")
-        .handle_errors()
-        .with_tracing()
-        .skipif(
-            conditions=[
-                any_is_empty_df,
-                any_dependency_skipped,
-            ],
-            unpack_depth=1,
-        )
-        .partial(
-            trajs=rename_motor_trajs,
-            aoi=filter_conservancy_boundary,
-            grid_cell_size=1000,
-            keep_empty_cells=False,
-            **(params.get("motor_patrol_coverage") or {}),
-        )
-        .call()
-    )
-
-    reproject_foot = (
-        task(reproject_gdf)
-        .validate()
-        .set_task_instance_id("reproject_foot")
-        .handle_errors()
-        .with_tracing()
-        .skipif(
-            conditions=[
-                any_is_empty_df,
-                any_dependency_skipped,
-            ],
-            unpack_depth=1,
-        )
-        .partial(
-            gdf=foot_patrol_coverage,
-            target_crs="EPSG:4326",
-            **(params.get("reproject_foot") or {}),
-        )
-        .call()
-    )
-
-    reproject_vehicle = (
-        task(reproject_gdf)
-        .validate()
-        .set_task_instance_id("reproject_vehicle")
-        .handle_errors()
-        .with_tracing()
-        .skipif(
-            conditions=[
-                any_is_empty_df,
-                any_dependency_skipped,
-            ],
-            unpack_depth=1,
-        )
-        .partial(
-            gdf=vehicle_patrol_coverage,
-            target_crs="EPSG:4326",
-            **(params.get("reproject_vehicle") or {}),
-        )
-        .call()
-    )
-
-    reproject_motor = (
-        task(reproject_gdf)
-        .validate()
-        .set_task_instance_id("reproject_motor")
-        .handle_errors()
-        .with_tracing()
-        .skipif(
-            conditions=[
-                any_is_empty_df,
-                any_dependency_skipped,
-            ],
-            unpack_depth=1,
-        )
-        .partial(
-            gdf=motor_patrol_coverage,
-            target_crs="EPSG:4326",
-            **(params.get("reproject_motor") or {}),
-        )
-        .call()
-    )
-
-    apply_foot_class_grid = (
-        task(apply_classification)
-        .validate()
-        .set_task_instance_id("apply_foot_class_grid")
-        .handle_errors()
-        .with_tracing()
-        .skipif(
-            conditions=[
-                any_is_empty_df,
-                any_dependency_skipped,
-            ],
-            unpack_depth=1,
-        )
-        .partial(
-            input_column_name="unique_patrol_count",
-            output_column_name="density_bins",
-            label_options={"label_ranges": False, "label_decimals": 1},
-            classification_options={"k": 5, "scheme": "equal_interval"},
-            df=reproject_foot,
-            **(params.get("apply_foot_class_grid") or {}),
-        )
-        .call()
-    )
-
-    apply_foot_grid_colormap = (
-        task(apply_color_map)
-        .validate()
-        .set_task_instance_id("apply_foot_grid_colormap")
-        .handle_errors()
-        .with_tracing()
-        .skipif(
-            conditions=[
-                any_is_empty_df,
-                any_dependency_skipped,
-            ],
-            unpack_depth=1,
-        )
-        .partial(
-            input_column_name="density_bins",
-            colormap="RdYlGn",
-            output_column_name="density_colors",
-            df=apply_foot_class_grid,
-            **(params.get("apply_foot_grid_colormap") or {}),
-        )
-        .call()
-    )
-
-    generate_foot_grid_layer = (
-        task(create_geojson_layer_1)
-        .validate()
-        .set_task_instance_id("generate_foot_grid_layer")
-        .handle_errors()
-        .with_tracing()
-        .skipif(
-            conditions=[
-                any_is_empty_df,
-                any_dependency_skipped,
-            ],
-            unpack_depth=1,
-        )
-        .partial(
-            layer_style={
-                "filled": True,
-                "stroked": True,
-                "extruded": False,
-                "wireframe": False,
-                "get_fill_color": "density_colors",
-                "get_line_color": [0, 0, 0],
-                "opacity": 0.35,
-                "get_line_width": 0.95,
-                "get_elevation": 0,
-                "get_point_radius": 1,
-                "line_width_units": "pixels",
-                "line_width_scale": 1,
-                "line_width_min_pixels": 1,
-                "line_width_max_pixels": 5,
-            },
-            legend={
-                "title": "Grid Cell Visits",
-                "label_column": "density_bins",
-                "color_column": "density_colors",
-            },
-            geodataframe=apply_foot_grid_colormap,
-            data_url=None,
-            **(params.get("generate_foot_grid_layer") or {}),
-        )
-        .call()
-    )
-
-    combine_foot_patrol = (
-        task(combine_deckgl_map_layers)
-        .validate()
-        .set_task_instance_id("combine_foot_patrol")
-        .handle_errors()
-        .with_tracing()
-        .skipif(
-            conditions=[
-                any_is_empty_df,
-                any_dependency_skipped,
-            ],
-            unpack_depth=1,
-        )
-        .partial(
-            static_layers=[create_parcels_layer, create_conservancy_layer],
-            grouped_layers=generate_foot_grid_layer,
-            **(params.get("combine_foot_patrol") or {}),
-        )
-        .call()
-    )
-
-    draw_foot_map = (
-        task(draw_map_2)
-        .validate()
-        .set_task_instance_id("draw_foot_map")
-        .handle_errors()
-        .with_tracing()
-        .skipif(
-            conditions=[
-                any_is_empty_df,
-                any_dependency_skipped,
-            ],
-            unpack_depth=1,
-        )
-        .partial(
-            tile_layers=configure_base_maps,
-            static=False,
-            title=None,
-            max_zoom=10,
-            legend_style={"placement": "bottom-right"},
-            geo_layers=combine_foot_patrol,
-            view_state=gdf_image_extent,
-            **(params.get("draw_foot_map") or {}),
-        )
-        .call()
-    )
-
-    persist_foot_urls = (
-        task(persist_text)
-        .validate()
-        .set_task_instance_id("persist_foot_urls")
-        .handle_errors()
-        .with_tracing()
-        .skipif(
-            conditions=[
-                any_is_empty_df,
-                any_dependency_skipped,
-            ],
-            unpack_depth=1,
-        )
-        .partial(
-            root_path=os.environ["ECOSCOPE_WORKFLOWS_RESULTS"],
-            text=draw_foot_map,
-            filename="foot_patrol_map.html",
-            **(params.get("persist_foot_urls") or {}),
-        )
-        .call()
-    )
-
-    convert_foot_png = (
-        task(html_to_png)
-        .validate()
-        .set_task_instance_id("convert_foot_png")
-        .handle_errors()
-        .with_tracing()
-        .skipif(
-            conditions=[
-                any_is_empty_df,
-                any_dependency_skipped,
-            ],
-            unpack_depth=1,
-        )
-        .partial(
-            output_dir=os.environ["ECOSCOPE_WORKFLOWS_RESULTS"],
-            html_path=persist_foot_urls,
-            config={
-                "full_page": False,
-                "device_scale_factor": 2.0,
-                "wait_for_timeout": 40000,
-                "max_concurrent_pages": 1,
-            },
-            **(params.get("convert_foot_png") or {}),
-        )
-        .call()
-    )
-
-    foot_map_widget = (
-        task(create_map_widget_single_view)
-        .validate()
-        .set_task_instance_id("foot_map_widget")
-        .handle_errors()
-        .with_tracing()
-        .skipif(
-            conditions=[
-                any_is_empty_df,
-                any_dependency_skipped,
-            ],
-            unpack_depth=1,
-        )
-        .partial(
-            title="Foot Patrol Coverage Map",
-            data=persist_foot_urls,
-            **(params.get("foot_map_widget") or {}),
-        )
-        .call()
-    )
-
-    apply_vh_class_grid = (
-        task(apply_classification)
-        .validate()
-        .set_task_instance_id("apply_vh_class_grid")
-        .handle_errors()
-        .with_tracing()
-        .skipif(
-            conditions=[
-                any_is_empty_df,
-                any_dependency_skipped,
-            ],
-            unpack_depth=1,
-        )
-        .partial(
-            input_column_name="unique_patrol_count",
-            output_column_name="density_bins",
-            label_options={"label_ranges": False, "label_decimals": 1},
-            classification_options={"k": 5, "scheme": "equal_interval"},
-            df=reproject_vehicle,
-            **(params.get("apply_vh_class_grid") or {}),
-        )
-        .call()
-    )
-
-    apply_vh_grid_colormap = (
-        task(apply_color_map)
-        .validate()
-        .set_task_instance_id("apply_vh_grid_colormap")
-        .handle_errors()
-        .with_tracing()
-        .skipif(
-            conditions=[
-                any_is_empty_df,
-                any_dependency_skipped,
-            ],
-            unpack_depth=1,
-        )
-        .partial(
-            input_column_name="density_bins",
-            colormap="RdYlGn",
-            output_column_name="density_colors",
-            df=apply_vh_class_grid,
-            **(params.get("apply_vh_grid_colormap") or {}),
-        )
-        .call()
-    )
-
-    generate_vh_grid_layer = (
-        task(create_geojson_layer_1)
-        .validate()
-        .set_task_instance_id("generate_vh_grid_layer")
-        .handle_errors()
-        .with_tracing()
-        .skipif(
-            conditions=[
-                any_is_empty_df,
-                any_dependency_skipped,
-            ],
-            unpack_depth=1,
-        )
-        .partial(
-            layer_style={
-                "filled": True,
-                "stroked": True,
-                "extruded": False,
-                "wireframe": False,
-                "get_fill_color": "density_colors",
-                "get_line_color": [0, 0, 0],
-                "opacity": 0.35,
-                "get_line_width": 0.95,
-                "get_elevation": 0,
-                "get_point_radius": 1,
-                "line_width_units": "pixels",
-                "line_width_scale": 1,
-                "line_width_min_pixels": 1,
-                "line_width_max_pixels": 5,
-            },
-            legend={
-                "title": "Grid Cell Visits",
-                "label_column": "density_bins",
-                "color_column": "density_colors",
-            },
-            geodataframe=apply_vh_grid_colormap,
-            data_url=None,
-            **(params.get("generate_vh_grid_layer") or {}),
-        )
-        .call()
-    )
-
-    combine_vh_patrol = (
-        task(combine_deckgl_map_layers)
-        .validate()
-        .set_task_instance_id("combine_vh_patrol")
-        .handle_errors()
-        .with_tracing()
-        .skipif(
-            conditions=[
-                any_is_empty_df,
-                any_dependency_skipped,
-            ],
-            unpack_depth=1,
-        )
-        .partial(
-            static_layers=[create_parcels_layer, create_conservancy_layer],
-            grouped_layers=generate_vh_grid_layer,
-            **(params.get("combine_vh_patrol") or {}),
-        )
-        .call()
-    )
-
-    draw_vh_map = (
-        task(draw_map_2)
-        .validate()
-        .set_task_instance_id("draw_vh_map")
-        .handle_errors()
-        .with_tracing()
-        .skipif(
-            conditions=[
-                any_is_empty_df,
-                any_dependency_skipped,
-            ],
-            unpack_depth=1,
-        )
-        .partial(
-            tile_layers=configure_base_maps,
-            static=False,
-            title=None,
-            max_zoom=10,
-            legend_style={"placement": "bottom-right"},
-            geo_layers=combine_vh_patrol,
-            view_state=gdf_image_extent,
-            **(params.get("draw_vh_map") or {}),
-        )
-        .call()
-    )
-
-    persist_vh_urls = (
-        task(persist_text)
-        .validate()
-        .set_task_instance_id("persist_vh_urls")
-        .handle_errors()
-        .with_tracing()
-        .skipif(
-            conditions=[
-                any_is_empty_df,
-                any_dependency_skipped,
-            ],
-            unpack_depth=1,
-        )
-        .partial(
-            root_path=os.environ["ECOSCOPE_WORKFLOWS_RESULTS"],
-            text=draw_vh_map,
-            filename="vehicle_patrol_map.html",
-            **(params.get("persist_vh_urls") or {}),
-        )
-        .call()
-    )
-
-    convert_vh_png = (
-        task(html_to_png)
-        .validate()
-        .set_task_instance_id("convert_vh_png")
-        .handle_errors()
-        .with_tracing()
-        .skipif(
-            conditions=[
-                any_is_empty_df,
-                any_dependency_skipped,
-            ],
-            unpack_depth=1,
-        )
-        .partial(
-            output_dir=os.environ["ECOSCOPE_WORKFLOWS_RESULTS"],
-            html_path=persist_vh_urls,
-            config={
-                "full_page": False,
-                "device_scale_factor": 2.0,
-                "wait_for_timeout": 40000,
-                "max_concurrent_pages": 1,
-            },
-            **(params.get("convert_vh_png") or {}),
-        )
-        .call()
-    )
-
-    vh_map_widget = (
-        task(create_map_widget_single_view)
-        .validate()
-        .set_task_instance_id("vh_map_widget")
-        .handle_errors()
-        .with_tracing()
-        .skipif(
-            conditions=[
-                any_is_empty_df,
-                any_dependency_skipped,
-            ],
-            unpack_depth=1,
-        )
-        .partial(
-            title="Vehicle Patrol Coverage Map",
-            data=persist_vh_urls,
-            **(params.get("vh_map_widget") or {}),
-        )
-        .call()
-    )
-
-    apply_mr_class_grid = (
-        task(apply_classification)
-        .validate()
-        .set_task_instance_id("apply_mr_class_grid")
-        .handle_errors()
-        .with_tracing()
-        .skipif(
-            conditions=[
-                any_is_empty_df,
-                any_dependency_skipped,
-            ],
-            unpack_depth=1,
-        )
-        .partial(
-            input_column_name="unique_patrol_count",
-            output_column_name="density_bins",
-            label_options={"label_ranges": False, "label_decimals": 1},
-            classification_options={"k": 5, "scheme": "equal_interval"},
-            df=reproject_motor,
-            **(params.get("apply_mr_class_grid") or {}),
-        )
-        .call()
-    )
-
-    apply_mr_grid_colormap = (
-        task(apply_color_map)
-        .validate()
-        .set_task_instance_id("apply_mr_grid_colormap")
-        .handle_errors()
-        .with_tracing()
-        .skipif(
-            conditions=[
-                any_is_empty_df,
-                any_dependency_skipped,
-            ],
-            unpack_depth=1,
-        )
-        .partial(
-            input_column_name="density_bins",
-            colormap="RdYlGn",
-            output_column_name="density_colors",
-            df=apply_mr_class_grid,
-            **(params.get("apply_mr_grid_colormap") or {}),
-        )
-        .call()
-    )
-
-    generate_mr_grid_layer = (
-        task(create_geojson_layer_1)
-        .validate()
-        .set_task_instance_id("generate_mr_grid_layer")
-        .handle_errors()
-        .with_tracing()
-        .skipif(
-            conditions=[
-                any_is_empty_df,
-                any_dependency_skipped,
-            ],
-            unpack_depth=1,
-        )
-        .partial(
-            layer_style={
-                "filled": True,
-                "stroked": True,
-                "extruded": False,
-                "wireframe": False,
-                "get_fill_color": "density_colors",
-                "get_line_color": [0, 0, 0],
-                "opacity": 0.35,
-                "get_line_width": 0.95,
-                "get_elevation": 0,
-                "get_point_radius": 1,
-                "line_width_units": "pixels",
-                "line_width_scale": 1,
-                "line_width_min_pixels": 1,
-                "line_width_max_pixels": 5,
-            },
-            legend={
-                "title": "Grid Cell Visits",
-                "label_column": "density_bins",
-                "color_column": "density_colors",
-            },
-            geodataframe=apply_mr_grid_colormap,
-            data_url=None,
-            **(params.get("generate_mr_grid_layer") or {}),
-        )
-        .call()
-    )
-
-    combine_mr_patrol = (
-        task(combine_deckgl_map_layers)
-        .validate()
-        .set_task_instance_id("combine_mr_patrol")
-        .handle_errors()
-        .with_tracing()
-        .skipif(
-            conditions=[
-                any_is_empty_df,
-                any_dependency_skipped,
-            ],
-            unpack_depth=1,
-        )
-        .partial(
-            static_layers=[create_parcels_layer, create_conservancy_layer],
-            grouped_layers=generate_mr_grid_layer,
-            **(params.get("combine_mr_patrol") or {}),
-        )
-        .call()
-    )
-
-    draw_mr_map = (
-        task(draw_map_2)
-        .validate()
-        .set_task_instance_id("draw_mr_map")
-        .handle_errors()
-        .with_tracing()
-        .skipif(
-            conditions=[
-                any_is_empty_df,
-                any_dependency_skipped,
-            ],
-            unpack_depth=1,
-        )
-        .partial(
-            tile_layers=configure_base_maps,
-            static=False,
-            title=None,
-            max_zoom=10,
-            legend_style={"placement": "bottom-right"},
-            geo_layers=combine_mr_patrol,
-            view_state=gdf_image_extent,
-            **(params.get("draw_mr_map") or {}),
-        )
-        .call()
-    )
-
-    persist_mr_urls = (
-        task(persist_text)
-        .validate()
-        .set_task_instance_id("persist_mr_urls")
-        .handle_errors()
-        .with_tracing()
-        .skipif(
-            conditions=[
-                any_is_empty_df,
-                any_dependency_skipped,
-            ],
-            unpack_depth=1,
-        )
-        .partial(
-            root_path=os.environ["ECOSCOPE_WORKFLOWS_RESULTS"],
-            text=draw_mr_map,
-            filename="motor_patrol_map.html",
-            **(params.get("persist_mr_urls") or {}),
-        )
-        .call()
-    )
-
-    convert_mr_png = (
-        task(html_to_png)
-        .validate()
-        .set_task_instance_id("convert_mr_png")
-        .handle_errors()
-        .with_tracing()
-        .skipif(
-            conditions=[
-                any_is_empty_df,
-                any_dependency_skipped,
-            ],
-            unpack_depth=1,
-        )
-        .partial(
-            output_dir=os.environ["ECOSCOPE_WORKFLOWS_RESULTS"],
-            html_path=persist_mr_urls,
-            config={
-                "full_page": False,
-                "device_scale_factor": 2.0,
-                "wait_for_timeout": 40000,
-                "max_concurrent_pages": 1,
-            },
-            **(params.get("convert_mr_png") or {}),
-        )
-        .call()
-    )
-
-    mr_map_widget = (
-        task(create_map_widget_single_view)
-        .validate()
-        .set_task_instance_id("mr_map_widget")
-        .handle_errors()
-        .with_tracing()
-        .skipif(
-            conditions=[
-                any_is_empty_df,
-                any_dependency_skipped,
-            ],
-            unpack_depth=1,
-        )
-        .partial(
-            title="Motorbike Patrol Coverage Map",
-            data=persist_mr_urls,
-            **(params.get("mr_map_widget") or {}),
-        )
-        .call()
-    )
-
-    concat_dataframes = (
-        task(concatenate_dataframes)
-        .validate()
-        .set_task_instance_id("concat_dataframes")
-        .handle_errors()
-        .with_tracing()
-        .skipif(
-            conditions=[
-                any_is_empty_df,
-                any_dependency_skipped,
-            ],
-            unpack_depth=1,
-        )
-        .partial(
-            list_df=[rename_foot_trajs, rename_vehicle_trajs, rename_motor_trajs],
-            axis=0,
-            join="outer",
-            ignore_index=True,
-            keys=None,
-            levels=None,
-            names=None,
-            verify_integrity=False,
-            sort=False,
-            copy=None,
-            **(params.get("concat_dataframes") or {}),
-        )
-        .call()
-    )
-
-    overall_patrol_coverage = (
-        task(create_patrol_coverage_grid)
-        .validate()
-        .set_task_instance_id("overall_patrol_coverage")
-        .handle_errors()
-        .with_tracing()
-        .skipif(
-            conditions=[
-                any_is_empty_df,
-                any_dependency_skipped,
-            ],
-            unpack_depth=1,
-        )
-        .partial(
-            trajs=concat_dataframes,
-            aoi=filter_conservancy_boundary,
-            grid_cell_size=1000,
-            keep_empty_cells=False,
-            **(params.get("overall_patrol_coverage") or {}),
-        )
-        .call()
-    )
-
-    reproject_overall = (
-        task(reproject_gdf)
-        .validate()
-        .set_task_instance_id("reproject_overall")
-        .handle_errors()
-        .with_tracing()
-        .skipif(
-            conditions=[
-                any_is_empty_df,
-                any_dependency_skipped,
-            ],
-            unpack_depth=1,
-        )
-        .partial(
-            gdf=overall_patrol_coverage,
-            target_crs="EPSG:4326",
-            **(params.get("reproject_overall") or {}),
-        )
-        .call()
-    )
-
-    apply_ov_class_grid = (
-        task(apply_classification)
-        .validate()
-        .set_task_instance_id("apply_ov_class_grid")
-        .handle_errors()
-        .with_tracing()
-        .skipif(
-            conditions=[
-                any_is_empty_df,
-                any_dependency_skipped,
-            ],
-            unpack_depth=1,
-        )
-        .partial(
-            input_column_name="unique_patrol_count",
-            output_column_name="density_bins",
-            label_options={"label_ranges": False, "label_decimals": 1},
-            classification_options={"k": 5, "scheme": "equal_interval"},
-            df=reproject_overall,
-            **(params.get("apply_ov_class_grid") or {}),
-        )
-        .call()
-    )
-
-    apply_ov_grid_colormap = (
-        task(apply_color_map)
-        .validate()
-        .set_task_instance_id("apply_ov_grid_colormap")
-        .handle_errors()
-        .with_tracing()
-        .skipif(
-            conditions=[
-                any_is_empty_df,
-                any_dependency_skipped,
-            ],
-            unpack_depth=1,
-        )
-        .partial(
-            input_column_name="density_bins",
-            colormap="RdYlGn",
-            output_column_name="density_colors",
-            df=apply_ov_class_grid,
-            **(params.get("apply_ov_grid_colormap") or {}),
-        )
-        .call()
-    )
-
-    generate_ov_grid_layer = (
-        task(create_geojson_layer_1)
-        .validate()
-        .set_task_instance_id("generate_ov_grid_layer")
-        .handle_errors()
-        .with_tracing()
-        .skipif(
-            conditions=[
-                any_is_empty_df,
-                any_dependency_skipped,
-            ],
-            unpack_depth=1,
-        )
-        .partial(
-            layer_style={
-                "filled": True,
-                "stroked": True,
-                "extruded": False,
-                "wireframe": False,
-                "get_fill_color": "density_colors",
-                "get_line_color": [0, 0, 0],
-                "opacity": 0.35,
-                "get_line_width": 0.95,
-                "get_elevation": 0,
-                "get_point_radius": 1,
-                "line_width_units": "pixels",
-                "line_width_scale": 1,
-                "line_width_min_pixels": 1,
-                "line_width_max_pixels": 5,
-            },
-            legend={
-                "title": "Grid Cell Visits",
-                "label_column": "density_bins",
-                "color_column": "density_colors",
-            },
-            geodataframe=apply_ov_grid_colormap,
-            data_url=None,
-            **(params.get("generate_ov_grid_layer") or {}),
-        )
-        .call()
-    )
-
-    combine_ov_patrol = (
-        task(combine_deckgl_map_layers)
-        .validate()
-        .set_task_instance_id("combine_ov_patrol")
-        .handle_errors()
-        .with_tracing()
-        .skipif(
-            conditions=[
-                any_is_empty_df,
-                any_dependency_skipped,
-            ],
-            unpack_depth=1,
-        )
-        .partial(
-            static_layers=[create_parcels_layer, create_conservancy_layer],
-            grouped_layers=generate_ov_grid_layer,
-            **(params.get("combine_ov_patrol") or {}),
-        )
-        .call()
-    )
-
-    draw_ov_map = (
-        task(draw_map_2)
-        .validate()
-        .set_task_instance_id("draw_ov_map")
-        .handle_errors()
-        .with_tracing()
-        .skipif(
-            conditions=[
-                any_is_empty_df,
-                any_dependency_skipped,
-            ],
-            unpack_depth=1,
-        )
-        .partial(
-            tile_layers=configure_base_maps,
-            static=False,
-            title=None,
-            max_zoom=10,
-            legend_style={"placement": "bottom-right"},
-            geo_layers=combine_ov_patrol,
-            view_state=gdf_image_extent,
-            **(params.get("draw_ov_map") or {}),
-        )
-        .call()
-    )
-
-    persist_ov_urls = (
-        task(persist_text)
-        .validate()
-        .set_task_instance_id("persist_ov_urls")
-        .handle_errors()
-        .with_tracing()
-        .skipif(
-            conditions=[
-                any_is_empty_df,
-                any_dependency_skipped,
-            ],
-            unpack_depth=1,
-        )
-        .partial(
-            root_path=os.environ["ECOSCOPE_WORKFLOWS_RESULTS"],
-            text=draw_ov_map,
-            filename="overall_patrol_map.html",
-            **(params.get("persist_ov_urls") or {}),
-        )
-        .call()
-    )
-
-    convert_ov_png = (
-        task(html_to_png)
-        .validate()
-        .set_task_instance_id("convert_ov_png")
-        .handle_errors()
-        .with_tracing()
-        .skipif(
-            conditions=[
-                any_is_empty_df,
-                any_dependency_skipped,
-            ],
-            unpack_depth=1,
-        )
-        .partial(
-            output_dir=os.environ["ECOSCOPE_WORKFLOWS_RESULTS"],
-            html_path=persist_ov_urls,
-            config={
-                "full_page": False,
-                "device_scale_factor": 2.0,
-                "wait_for_timeout": 40000,
-                "max_concurrent_pages": 1,
-            },
-            **(params.get("convert_ov_png") or {}),
-        )
-        .call()
-    )
-
-    ov_map_widget = (
-        task(create_map_widget_single_view)
-        .validate()
-        .set_task_instance_id("ov_map_widget")
-        .handle_errors()
-        .with_tracing()
-        .skipif(
-            conditions=[
-                any_is_empty_df,
-                any_dependency_skipped,
-            ],
-            unpack_depth=1,
-        )
-        .partial(
-            title="Overall Patrol Coverage Map",
-            data=persist_ov_urls,
-            **(params.get("ov_map_widget") or {}),
-        )
-        .call()
-    )
-
-    persist_trajectories_data = (
-        task(persist_df)
-        .validate()
-        .set_task_instance_id("persist_trajectories_data")
-        .handle_errors()
-        .with_tracing()
-        .skipif(
-            conditions=[
-                any_is_empty_df,
-                any_dependency_skipped,
-            ],
-            unpack_depth=1,
-        )
-        .partial(
-            root_path=os.environ["ECOSCOPE_WORKFLOWS_RESULTS"],
-            filetype="geoparquet",
-            df=reproject_overall,
-            filename="patrol_trajectories",
-            **(params.get("persist_trajectories_data") or {}),
-        )
-        .call()
-    )
-
-    ranger_patrol_metrics = (
-        task(summarize_df)
-        .validate()
-        .set_task_instance_id("ranger_patrol_metrics")
-        .handle_errors()
-        .with_tracing()
-        .skipif(
-            conditions=[
-                any_is_empty_df,
-                any_dependency_skipped,
-            ],
-            unpack_depth=1,
-        )
-        .partial(
-            groupby_cols=["participants"],
-            summary_params=[
-                {
-                    "display_name": "number_of_patrols",
-                    "aggregator": "nunique",
-                    "column": "patrol_id",
-                    "original_unit": None,
-                    "new_unit": None,
                     "decimal_places": 0,
                 },
                 {
-                    "display_name": "distance_km",
+                    "display_name": "Distance (km)",
                     "aggregator": "sum",
                     "column": "dist_meters",
                     "original_unit": "m",
                     "new_unit": "km",
-                    "decimal_places": 2,
+                    "decimal_places": 1,
                 },
                 {
-                    "display_name": "duration_hours",
+                    "display_name": "Time on Patrol (h)",
                     "aggregator": "sum",
                     "column": "timespan_seconds",
                     "original_unit": "s",
                     "new_unit": "h",
-                    "decimal_places": 2,
+                    "decimal_places": 1,
                 },
             ],
             reset_index=True,
-            df=concat_dataframes,
-            **(params.get("ranger_patrol_metrics") or {}),
+            **(params.get("effort_by_transport") or {}),
         )
         .call()
     )
 
-    fill_participants = (
-        task(fill_missing_values)
-        .validate()
-        .set_task_instance_id("fill_participants")
-        .handle_errors()
-        .with_tracing()
-        .skipif(
-            conditions=[
-                any_is_empty_df,
-                any_dependency_skipped,
-            ],
-            unpack_depth=1,
-        )
-        .partial(
-            df=ranger_patrol_metrics,
-            subset=["participants"],
-            value="Undefined",
-            **(params.get("fill_participants") or {}),
-        )
-        .call()
-    )
-
-    no_of_patrols_int = (
+    effort_by_transport_int = (
         task(convert_columns_to_int)
         .validate()
-        .set_task_instance_id("no_of_patrols_int")
+        .set_task_instance_id("effort_by_transport_int")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -3086,22 +1788,25 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
-            df=fill_participants,
-            columns=["number_of_patrols"],
+            df=effort_by_transport,
+            columns=["Patrols"],
             errors="coerce",
             fill_value=0,
-            **(params.get("no_of_patrols_int") or {}),
+            keep_missing=False,
+            **(params.get("effort_by_transport_int") or {}),
         )
         .call()
     )
 
-    persist_total_df = (
-        task(persist_df)
+    del effort_by_transport
+
+    rename_effort_by_transport = (
+        task(map_columns)
         .validate()
-        .set_task_instance_id("persist_total_df")
+        .set_task_instance_id("rename_effort_by_transport")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -3109,51 +1814,74 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
+        .partial(
+            df=effort_by_transport_int,
+            drop_columns=[],
+            retain_columns=[],
+            rename_columns={"transport_type": "Transport Type"},
+            raise_if_not_found=False,
+            duplicate_strategy="suffix",
+            **(params.get("rename_effort_by_transport") or {}),
+        )
+        .call()
+    )
+
+    del effort_by_transport_int
+
+    effort_by_transport_csv = (
+        task(set_index_column)
+        .validate()
+        .set_task_instance_id("effort_by_transport_csv")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            df=rename_effort_by_transport,
+            column="Transport Type",
+            **(params.get("effort_by_transport_csv") or {}),
+        )
+        .call()
+    )
+
+    persist_effort_by_transport = (
+        task(persist_df)
+        .validate()
+        .set_task_instance_id("persist_effort_by_transport")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
         .partial(
             root_path=os.environ["ECOSCOPE_WORKFLOWS_RESULTS"],
             filetype="csv",
-            df=no_of_patrols_int,
-            filename="overall_patrol_efforts",
-            **(params.get("persist_total_df") or {}),
+            df=effort_by_transport_csv,
+            filename="patrol_effort_by_transport",
+            columns=None,
+            sanitize=False,
+            **(params.get("persist_effort_by_transport") or {}),
         )
         .call()
     )
 
-    rename_patrol_efforts_display = (
-        task(map_columns)
-        .validate()
-        .set_task_instance_id("rename_patrol_efforts_display")
-        .handle_errors()
-        .with_tracing()
-        .skipif(
-            conditions=[
-                any_is_empty_df,
-                any_dependency_skipped,
-            ],
-            unpack_depth=1,
-        )
-        .partial(
-            raise_if_not_found=True,
-            drop_columns=[],
-            retain_columns=[],
-            rename_columns={
-                "participants": "Participants",
-                "number_of_patrols": "Number of Patrols",
-                "distance_km": "Distance(Km)",
-                "duration_hours": "Duration(Hours)",
-            },
-            df=no_of_patrols_int,
-            **(params.get("rename_patrol_efforts_display") or {}),
-        )
-        .call()
-    )
+    del effort_by_transport_csv
 
-    patrol_efforts_table_html = (
+    effort_by_transport_table_html = (
         task(draw_table)
         .validate()
-        .set_task_instance_id("patrol_efforts_table_html")
+        .set_task_instance_id("effort_by_transport_table_html")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -3161,27 +1889,28 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
-            dataframe=rename_patrol_efforts_display,
+            dataframe=rename_effort_by_transport,
             columns=None,
             table_config={
                 "enable_sorting": True,
                 "enable_filtering": True,
-                "enable_download": False,
+                "enable_download": True,
                 "hide_header": False,
             },
-            widget_id="Overall Patrol Efforts",
-            **(params.get("patrol_efforts_table_html") or {}),
+            **(params.get("effort_by_transport_table_html") or {}),
         )
         .call()
     )
 
-    patrol_efforts_table_url = (
+    del rename_effort_by_transport
+
+    effort_by_transport_table_url = (
         task(persist_text)
         .validate()
-        .set_task_instance_id("patrol_efforts_table_url")
+        .set_task_instance_id("effort_by_transport_table_url")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -3189,42 +1918,45 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
             root_path=os.environ["ECOSCOPE_WORKFLOWS_RESULTS"],
-            text=patrol_efforts_table_html,
-            filename="overall_patrol_efforts_table.html",
-            **(params.get("patrol_efforts_table_url") or {}),
+            text=effort_by_transport_table_html,
+            filename="patrol_effort_by_transport.html",
+            **(params.get("effort_by_transport_table_url") or {}),
         )
         .call()
     )
 
-    patrol_efforts_table_widget = (
+    del effort_by_transport_table_html
+
+    effort_by_transport_widget = (
         task(create_table_widget_single_view)
         .validate()
-        .set_task_instance_id("patrol_efforts_table_widget")
+        .set_task_instance_id("effort_by_transport_widget")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
-                any_is_empty_df,
-                any_dependency_skipped,
+                never,
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
-            title="Overall Patrol Efforts",
-            data=patrol_efforts_table_url,
-            **(params.get("patrol_efforts_table_widget") or {}),
+            title="Patrol Effort by Transport",
+            data=effort_by_transport_table_url,
+            **(params.get("effort_by_transport_widget") or {}),
         )
         .call()
     )
 
-    reproject_conservancy = (
-        task(reproject_gdf)
+    del effort_by_transport_table_url
+
+    patrol_participants = (
+        task(map_columns)
         .validate()
-        .set_task_instance_id("reproject_conservancy")
+        .set_task_instance_id("patrol_participants")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -3232,20 +1964,1978 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
+        .partial(
+            df=patrol_details,
+            drop_columns=[],
+            retain_columns=["patrol_id", "participants"],
+            rename_columns={},
+            raise_if_not_found=False,
+            duplicate_strategy="suffix",
+            **(params.get("patrol_participants") or {}),
+        )
+        .call()
+    )
+
+    del patrol_details
+
+    explode_participants = (
+        task(explode)
+        .validate()
+        .set_task_instance_id("explode_participants")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            df=patrol_participants,
+            column_name="participants",
+            ignore_index=True,
+            **(params.get("explode_participants") or {}),
+        )
+        .call()
+    )
+
+    del patrol_participants
+
+    named_participants = (
+        task(filter_notna)
+        .validate()
+        .set_task_instance_id("named_participants")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            df=explode_participants,
+            column_names=["participants"],
+            **(params.get("named_participants") or {}),
+        )
+        .call()
+    )
+
+    del explode_participants
+
+    track_effort_columns = (
+        task(map_columns)
+        .validate()
+        .set_task_instance_id("track_effort_columns")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            df=patrol_tracks,
+            drop_columns=[],
+            retain_columns=["patrol_id", "dist_meters", "timespan_seconds"],
+            rename_columns={},
+            raise_if_not_found=False,
+            duplicate_strategy="suffix",
+            **(params.get("track_effort_columns") or {}),
+        )
+        .call()
+    )
+
+    tracks_per_participant = (
+        task(merge_two_dataframes)
+        .validate()
+        .set_task_instance_id("tracks_per_participant")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            left=track_effort_columns,
+            right=named_participants,
+            how="inner",
+            on="patrol_id",
+            left_on=None,
+            right_on=None,
+            left_index=False,
+            right_index=False,
+            fillna_value=None,
+            **(params.get("tracks_per_participant") or {}),
+        )
+        .call()
+    )
+
+    del named_participants, track_effort_columns
+
+    effort_by_ranger = (
+        task(summarize_df)
+        .validate()
+        .set_task_instance_id("effort_by_ranger")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            df=tracks_per_participant,
+            groupby_cols=["participants"],
+            summary_params=[
+                {
+                    "display_name": "Patrols",
+                    "aggregator": "nunique",
+                    "column": "patrol_id",
+                    "decimal_places": 0,
+                },
+                {
+                    "display_name": "Distance (km)",
+                    "aggregator": "sum",
+                    "column": "dist_meters",
+                    "original_unit": "m",
+                    "new_unit": "km",
+                    "decimal_places": 1,
+                },
+                {
+                    "display_name": "Time on Patrol (h)",
+                    "aggregator": "sum",
+                    "column": "timespan_seconds",
+                    "original_unit": "s",
+                    "new_unit": "h",
+                    "decimal_places": 1,
+                },
+            ],
+            reset_index=True,
+            **(params.get("effort_by_ranger") or {}),
+        )
+        .call()
+    )
+
+    del tracks_per_participant
+
+    effort_by_ranger_int = (
+        task(convert_columns_to_int)
+        .validate()
+        .set_task_instance_id("effort_by_ranger_int")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            df=effort_by_ranger,
+            columns=["Patrols"],
+            errors="coerce",
+            fill_value=0,
+            keep_missing=False,
+            **(params.get("effort_by_ranger_int") or {}),
+        )
+        .call()
+    )
+
+    del effort_by_ranger
+
+    rename_effort_by_ranger = (
+        task(map_columns)
+        .validate()
+        .set_task_instance_id("rename_effort_by_ranger")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            df=effort_by_ranger_int,
+            drop_columns=[],
+            retain_columns=[],
+            rename_columns={"participants": "Ranger"},
+            raise_if_not_found=False,
+            duplicate_strategy="suffix",
+            **(params.get("rename_effort_by_ranger") or {}),
+        )
+        .call()
+    )
+
+    del effort_by_ranger_int
+
+    sort_effort_by_ranger = (
+        task(sort_values)
+        .validate()
+        .set_task_instance_id("sort_effort_by_ranger")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            df=rename_effort_by_ranger,
+            column_name="Distance (km)",
+            ascending=False,
+            na_position="last",
+            **(params.get("sort_effort_by_ranger") or {}),
+        )
+        .call()
+    )
+
+    del rename_effort_by_ranger
+
+    effort_by_ranger_csv = (
+        task(set_index_column)
+        .validate()
+        .set_task_instance_id("effort_by_ranger_csv")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            df=sort_effort_by_ranger,
+            column="Ranger",
+            **(params.get("effort_by_ranger_csv") or {}),
+        )
+        .call()
+    )
+
+    persist_effort_by_ranger = (
+        task(persist_df)
+        .validate()
+        .set_task_instance_id("persist_effort_by_ranger")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            root_path=os.environ["ECOSCOPE_WORKFLOWS_RESULTS"],
+            filetype="csv",
+            df=effort_by_ranger_csv,
+            filename="patrol_effort_by_ranger",
+            columns=None,
+            sanitize=False,
+            **(params.get("persist_effort_by_ranger") or {}),
+        )
+        .call()
+    )
+
+    del effort_by_ranger_csv
+
+    effort_by_ranger_table_html = (
+        task(draw_table)
+        .validate()
+        .set_task_instance_id("effort_by_ranger_table_html")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            dataframe=sort_effort_by_ranger,
+            columns=None,
+            table_config={
+                "enable_sorting": True,
+                "enable_filtering": True,
+                "enable_download": True,
+                "hide_header": False,
+            },
+            **(params.get("effort_by_ranger_table_html") or {}),
+        )
+        .call()
+    )
+
+    del sort_effort_by_ranger
+
+    effort_by_ranger_table_url = (
+        task(persist_text)
+        .validate()
+        .set_task_instance_id("effort_by_ranger_table_url")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            root_path=os.environ["ECOSCOPE_WORKFLOWS_RESULTS"],
+            text=effort_by_ranger_table_html,
+            filename="patrol_effort_by_ranger.html",
+            **(params.get("effort_by_ranger_table_url") or {}),
+        )
+        .call()
+    )
+
+    del effort_by_ranger_table_html
+
+    effort_by_ranger_widget = (
+        task(create_table_widget_single_view)
+        .validate()
+        .set_task_instance_id("effort_by_ranger_widget")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                never,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            title="Patrol Effort by Ranger",
+            data=effort_by_ranger_table_url,
+            **(params.get("effort_by_ranger_widget") or {}),
+        )
+        .call()
+    )
+
+    del effort_by_ranger_table_url
+
+    coverage_meshgrid = (
+        task(create_meshgrid)
+        .validate()
+        .set_task_instance_id("coverage_meshgrid")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            aoi=filter_conservancy_boundary,
+            auto_scale_or_custom_cell_size={
+                "auto_scale_or_custom": "Customize",
+                "grid_cell_size": 1000,
+            },
+            crs="EPSG:3857",
+            intersecting_only=True,
+            **(params.get("coverage_meshgrid") or {}),
+        )
+        .call()
+    )
+
+    grid_all = (
+        task(summarize_patrol_grid)
+        .validate()
+        .set_task_instance_id("grid_all")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            trajectories=patrol_tracks,
+            meshgrid=coverage_meshgrid,
+            time_range=time_range,
+            study_area=filter_conservancy_boundary,
+            patrol_id_column="patrol_id",
+            min_minutes_away=30,
+            **(params.get("grid_all") or {}),
+        )
+        .call()
+    )
+
+    grid_all_patrolled = (
+        task(filter_df)
+        .validate()
+        .set_task_instance_id("grid_all_patrolled")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            df=grid_all,
+            column_name="patrol_count",
+            op="ne",
+            value="0",
+            values=None,
+            reset_index=False,
+            **(params.get("grid_all_patrolled") or {}),
+        )
+        .call()
+    )
+
+    del grid_all
+
+    grid_all_4326 = (
+        task(reproject_gdf)
+        .validate()
+        .set_task_instance_id("grid_all_4326")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            gdf=grid_all_patrolled,
+            target_crs="EPSG:4326",
+            **(params.get("grid_all_4326") or {}),
+        )
+        .call()
+    )
+
+    grid_all_classes = (
+        task(apply_classification)
+        .validate()
+        .set_task_instance_id("grid_all_classes")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            df=grid_all_4326,
+            input_column_name="patrol_count",
+            output_column_name="patrol_classes",
+            label_options={
+                "label_prefix": "",
+                "label_suffix": "",
+                "label_ranges": True,
+                "label_decimals": 0,
+            },
+            classification_options={"scheme": "natural_breaks", "k": 5},
+            no_data_label=None,
+            **(params.get("grid_all_classes") or {}),
+        )
+        .call()
+    )
+
+    del grid_all_4326
+
+    grid_all_colors = (
+        task(apply_color_map)
+        .validate()
+        .set_task_instance_id("grid_all_colors")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            df=grid_all_classes,
+            input_column_name="patrol_classes",
+            output_column_name="patrol_colors",
+            colormap="RdYlGn",
+            no_data_value=None,
+            no_data_color=None,
+            **(params.get("grid_all_colors") or {}),
+        )
+        .call()
+    )
+
+    del grid_all_classes
+
+    grid_all_rounded = (
+        task(format_numeric_columns)
+        .validate()
+        .set_task_instance_id("grid_all_rounded")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            df=grid_all_colors,
+            columns=["km_patrolled", "hours_patrolled"],
+            decimal_places=1,
+            raise_if_not_found=False,
+            **(params.get("grid_all_rounded") or {}),
+        )
+        .call()
+    )
+
+    del grid_all_colors
+
+    grid_all_named = (
+        task(map_columns)
+        .validate()
+        .set_task_instance_id("grid_all_named")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            df=grid_all_rounded,
+            drop_columns=["last_patrolled", "days_since_patrol"],
+            retain_columns=[],
+            rename_columns={
+                "patrol_count": "Patrols",
+                "visit_count": "Visits",
+                "km_patrolled": "Distance (km)",
+                "hours_patrolled": "Time on Patrol (h)",
+            },
+            raise_if_not_found=False,
+            duplicate_strategy="suffix",
+            **(params.get("grid_all_named") or {}),
+        )
+        .call()
+    )
+
+    del grid_all_rounded
+
+    grid_all_layer = (
+        task(create_geojson_layer)
+        .validate()
+        .set_task_instance_id("grid_all_layer")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            geodataframe=grid_all_named,
+            data_url=None,
+            layer_style={
+                "filled": True,
+                "stroked": True,
+                "opacity": 0.6,
+                "get_fill_color": "patrol_colors",
+                "get_line_color": [33, 33, 33, 120],
+                "get_line_width": 0.5,
+                "line_width_units": "pixels",
+            },
+            legend={
+                "title": "Patrols per 1 km cell",
+                "label_column": "patrol_classes",
+                "color_column": "patrol_colors",
+                "sort": None,
+                "label_suffix": None,
+            },
+            zoom=False,
+            tooltip_columns=[
+                "Patrols",
+                "Visits",
+                "Distance (km)",
+                "Time on Patrol (h)",
+            ],
+            **(params.get("grid_all_layer") or {}),
+        )
+        .call()
+    )
+
+    del grid_all_named
+
+    grid_all_combined = (
+        task(combine_map_layers_pydeck)
+        .validate()
+        .set_task_instance_id("grid_all_combined")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            static_layers=[create_parcels_layer, create_conservancy_layer],
+            grouped_layers=grid_all_layer,
+            **(params.get("grid_all_combined") or {}),
+        )
+        .call()
+    )
+
+    del grid_all_layer
+
+    grid_all_map = (
+        task(draw_map)
+        .validate()
+        .set_task_instance_id("grid_all_map")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            output_type="html",
+            tile_layers=configure_base_maps,
+            static=False,
+            title=None,
+            max_zoom=20,
+            legend_style={"placement": "bottom-right"},
+            geo_layers=grid_all_combined,
+            view_state=gdf_image_extent,
+            **(params.get("grid_all_map") or {}),
+        )
+        .call()
+    )
+
+    del grid_all_combined
+
+    persist_grid_all_map = (
+        task(persist_text)
+        .validate()
+        .set_task_instance_id("persist_grid_all_map")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            root_path=os.environ["ECOSCOPE_WORKFLOWS_RESULTS"],
+            text=grid_all_map,
+            filename="patrol_coverage_map.html",
+            **(params.get("persist_grid_all_map") or {}),
+        )
+        .call()
+    )
+
+    del grid_all_map
+
+    grid_all_widget = (
+        task(create_map_widget_single_view)
+        .validate()
+        .set_task_instance_id("grid_all_widget")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                never,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            title="Patrol Coverage Map",
+            data=persist_grid_all_map,
+            **(params.get("grid_all_widget") or {}),
+        )
+        .call()
+    )
+
+    grid_all_png = (
+        task(html_to_png)
+        .validate()
+        .set_task_instance_id("grid_all_png")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            output_dir=os.environ["ECOSCOPE_WORKFLOWS_RESULTS"],
+            html_path=persist_grid_all_map,
+            config={
+                "full_page": False,
+                "device_scale_factor": 2.0,
+                "wait_for_timeout": 40000,
+                "max_concurrent_pages": 1,
+            },
+            **(params.get("grid_all_png") or {}),
+        )
+        .call()
+    )
+
+    del persist_grid_all_map
+
+    trajs_foot = (
+        task(filter_df)
+        .validate()
+        .set_task_instance_id("trajs_foot")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            df=patrol_tracks,
+            column_name="transport_type",
+            op="equal",
+            value="Foot",
+            values=None,
+            reset_index=True,
+            **(params.get("trajs_foot") or {}),
+        )
+        .call()
+    )
+
+    grid_foot = (
+        task(summarize_patrol_grid)
+        .validate()
+        .set_task_instance_id("grid_foot")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            trajectories=trajs_foot,
+            meshgrid=coverage_meshgrid,
+            time_range=time_range,
+            study_area=filter_conservancy_boundary,
+            patrol_id_column="patrol_id",
+            min_minutes_away=30,
+            **(params.get("grid_foot") or {}),
+        )
+        .call()
+    )
+
+    del trajs_foot
+
+    grid_foot_patrolled = (
+        task(filter_df)
+        .validate()
+        .set_task_instance_id("grid_foot_patrolled")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            df=grid_foot,
+            column_name="patrol_count",
+            op="ne",
+            value="0",
+            values=None,
+            reset_index=False,
+            **(params.get("grid_foot_patrolled") or {}),
+        )
+        .call()
+    )
+
+    del grid_foot
+
+    grid_foot_4326 = (
+        task(reproject_gdf)
+        .validate()
+        .set_task_instance_id("grid_foot_4326")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            gdf=grid_foot_patrolled,
+            target_crs="EPSG:4326",
+            **(params.get("grid_foot_4326") or {}),
+        )
+        .call()
+    )
+
+    del grid_foot_patrolled
+
+    grid_foot_classes = (
+        task(apply_classification)
+        .validate()
+        .set_task_instance_id("grid_foot_classes")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            df=grid_foot_4326,
+            input_column_name="patrol_count",
+            output_column_name="patrol_classes",
+            label_options={
+                "label_prefix": "",
+                "label_suffix": "",
+                "label_ranges": True,
+                "label_decimals": 0,
+            },
+            classification_options={"scheme": "natural_breaks", "k": 5},
+            no_data_label=None,
+            **(params.get("grid_foot_classes") or {}),
+        )
+        .call()
+    )
+
+    del grid_foot_4326
+
+    grid_foot_colors = (
+        task(apply_color_map)
+        .validate()
+        .set_task_instance_id("grid_foot_colors")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            df=grid_foot_classes,
+            input_column_name="patrol_classes",
+            output_column_name="patrol_colors",
+            colormap="RdYlGn",
+            no_data_value=None,
+            no_data_color=None,
+            **(params.get("grid_foot_colors") or {}),
+        )
+        .call()
+    )
+
+    del grid_foot_classes
+
+    grid_foot_rounded = (
+        task(format_numeric_columns)
+        .validate()
+        .set_task_instance_id("grid_foot_rounded")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            df=grid_foot_colors,
+            columns=["km_patrolled", "hours_patrolled"],
+            decimal_places=1,
+            raise_if_not_found=False,
+            **(params.get("grid_foot_rounded") or {}),
+        )
+        .call()
+    )
+
+    del grid_foot_colors
+
+    grid_foot_named = (
+        task(map_columns)
+        .validate()
+        .set_task_instance_id("grid_foot_named")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            df=grid_foot_rounded,
+            drop_columns=["last_patrolled", "days_since_patrol"],
+            retain_columns=[],
+            rename_columns={
+                "patrol_count": "Patrols",
+                "visit_count": "Visits",
+                "km_patrolled": "Distance (km)",
+                "hours_patrolled": "Time on Patrol (h)",
+            },
+            raise_if_not_found=False,
+            duplicate_strategy="suffix",
+            **(params.get("grid_foot_named") or {}),
+        )
+        .call()
+    )
+
+    del grid_foot_rounded
+
+    grid_foot_layer = (
+        task(create_geojson_layer)
+        .validate()
+        .set_task_instance_id("grid_foot_layer")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            geodataframe=grid_foot_named,
+            data_url=None,
+            layer_style={
+                "filled": True,
+                "stroked": True,
+                "opacity": 0.6,
+                "get_fill_color": "patrol_colors",
+                "get_line_color": [33, 33, 33, 120],
+                "get_line_width": 0.5,
+                "line_width_units": "pixels",
+            },
+            legend={
+                "title": "Patrols per 1 km cell",
+                "label_column": "patrol_classes",
+                "color_column": "patrol_colors",
+                "sort": None,
+                "label_suffix": None,
+            },
+            zoom=False,
+            tooltip_columns=[
+                "Patrols",
+                "Visits",
+                "Distance (km)",
+                "Time on Patrol (h)",
+            ],
+            **(params.get("grid_foot_layer") or {}),
+        )
+        .call()
+    )
+
+    del grid_foot_named
+
+    grid_foot_combined = (
+        task(combine_map_layers_pydeck)
+        .validate()
+        .set_task_instance_id("grid_foot_combined")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            static_layers=[create_parcels_layer, create_conservancy_layer],
+            grouped_layers=grid_foot_layer,
+            **(params.get("grid_foot_combined") or {}),
+        )
+        .call()
+    )
+
+    del grid_foot_layer
+
+    grid_foot_map = (
+        task(draw_map)
+        .validate()
+        .set_task_instance_id("grid_foot_map")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            output_type="html",
+            tile_layers=configure_base_maps,
+            static=False,
+            title=None,
+            max_zoom=20,
+            legend_style={"placement": "bottom-right"},
+            geo_layers=grid_foot_combined,
+            view_state=gdf_image_extent,
+            **(params.get("grid_foot_map") or {}),
+        )
+        .call()
+    )
+
+    del grid_foot_combined
+
+    persist_grid_foot_map = (
+        task(persist_text)
+        .validate()
+        .set_task_instance_id("persist_grid_foot_map")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            root_path=os.environ["ECOSCOPE_WORKFLOWS_RESULTS"],
+            text=grid_foot_map,
+            filename="foot_patrol_coverage_map.html",
+            **(params.get("persist_grid_foot_map") or {}),
+        )
+        .call()
+    )
+
+    del grid_foot_map
+
+    grid_foot_widget = (
+        task(create_map_widget_single_view)
+        .validate()
+        .set_task_instance_id("grid_foot_widget")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                never,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            title="Foot Patrol Coverage Map",
+            data=persist_grid_foot_map,
+            **(params.get("grid_foot_widget") or {}),
+        )
+        .call()
+    )
+
+    grid_foot_png = (
+        task(html_to_png)
+        .validate()
+        .set_task_instance_id("grid_foot_png")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            output_dir=os.environ["ECOSCOPE_WORKFLOWS_RESULTS"],
+            html_path=persist_grid_foot_map,
+            config={
+                "full_page": False,
+                "device_scale_factor": 2.0,
+                "wait_for_timeout": 40000,
+                "max_concurrent_pages": 1,
+            },
+            **(params.get("grid_foot_png") or {}),
+        )
+        .call()
+    )
+
+    del persist_grid_foot_map
+
+    trajs_vehicle = (
+        task(filter_df)
+        .validate()
+        .set_task_instance_id("trajs_vehicle")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            df=patrol_tracks,
+            column_name="transport_type",
+            op="equal",
+            value="Vehicle",
+            values=None,
+            reset_index=True,
+            **(params.get("trajs_vehicle") or {}),
+        )
+        .call()
+    )
+
+    grid_vehicle = (
+        task(summarize_patrol_grid)
+        .validate()
+        .set_task_instance_id("grid_vehicle")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            trajectories=trajs_vehicle,
+            meshgrid=coverage_meshgrid,
+            time_range=time_range,
+            study_area=filter_conservancy_boundary,
+            patrol_id_column="patrol_id",
+            min_minutes_away=30,
+            **(params.get("grid_vehicle") or {}),
+        )
+        .call()
+    )
+
+    del trajs_vehicle
+
+    grid_vehicle_patrolled = (
+        task(filter_df)
+        .validate()
+        .set_task_instance_id("grid_vehicle_patrolled")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            df=grid_vehicle,
+            column_name="patrol_count",
+            op="ne",
+            value="0",
+            values=None,
+            reset_index=False,
+            **(params.get("grid_vehicle_patrolled") or {}),
+        )
+        .call()
+    )
+
+    del grid_vehicle
+
+    grid_vehicle_4326 = (
+        task(reproject_gdf)
+        .validate()
+        .set_task_instance_id("grid_vehicle_4326")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            gdf=grid_vehicle_patrolled,
+            target_crs="EPSG:4326",
+            **(params.get("grid_vehicle_4326") or {}),
+        )
+        .call()
+    )
+
+    del grid_vehicle_patrolled
+
+    grid_vehicle_classes = (
+        task(apply_classification)
+        .validate()
+        .set_task_instance_id("grid_vehicle_classes")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            df=grid_vehicle_4326,
+            input_column_name="patrol_count",
+            output_column_name="patrol_classes",
+            label_options={
+                "label_prefix": "",
+                "label_suffix": "",
+                "label_ranges": True,
+                "label_decimals": 0,
+            },
+            classification_options={"scheme": "natural_breaks", "k": 5},
+            no_data_label=None,
+            **(params.get("grid_vehicle_classes") or {}),
+        )
+        .call()
+    )
+
+    del grid_vehicle_4326
+
+    grid_vehicle_colors = (
+        task(apply_color_map)
+        .validate()
+        .set_task_instance_id("grid_vehicle_colors")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            df=grid_vehicle_classes,
+            input_column_name="patrol_classes",
+            output_column_name="patrol_colors",
+            colormap="RdYlGn",
+            no_data_value=None,
+            no_data_color=None,
+            **(params.get("grid_vehicle_colors") or {}),
+        )
+        .call()
+    )
+
+    del grid_vehicle_classes
+
+    grid_vehicle_rounded = (
+        task(format_numeric_columns)
+        .validate()
+        .set_task_instance_id("grid_vehicle_rounded")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            df=grid_vehicle_colors,
+            columns=["km_patrolled", "hours_patrolled"],
+            decimal_places=1,
+            raise_if_not_found=False,
+            **(params.get("grid_vehicle_rounded") or {}),
+        )
+        .call()
+    )
+
+    del grid_vehicle_colors
+
+    grid_vehicle_named = (
+        task(map_columns)
+        .validate()
+        .set_task_instance_id("grid_vehicle_named")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            df=grid_vehicle_rounded,
+            drop_columns=["last_patrolled", "days_since_patrol"],
+            retain_columns=[],
+            rename_columns={
+                "patrol_count": "Patrols",
+                "visit_count": "Visits",
+                "km_patrolled": "Distance (km)",
+                "hours_patrolled": "Time on Patrol (h)",
+            },
+            raise_if_not_found=False,
+            duplicate_strategy="suffix",
+            **(params.get("grid_vehicle_named") or {}),
+        )
+        .call()
+    )
+
+    del grid_vehicle_rounded
+
+    grid_vehicle_layer = (
+        task(create_geojson_layer)
+        .validate()
+        .set_task_instance_id("grid_vehicle_layer")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            geodataframe=grid_vehicle_named,
+            data_url=None,
+            layer_style={
+                "filled": True,
+                "stroked": True,
+                "opacity": 0.6,
+                "get_fill_color": "patrol_colors",
+                "get_line_color": [33, 33, 33, 120],
+                "get_line_width": 0.5,
+                "line_width_units": "pixels",
+            },
+            legend={
+                "title": "Patrols per 1 km cell",
+                "label_column": "patrol_classes",
+                "color_column": "patrol_colors",
+                "sort": None,
+                "label_suffix": None,
+            },
+            zoom=False,
+            tooltip_columns=[
+                "Patrols",
+                "Visits",
+                "Distance (km)",
+                "Time on Patrol (h)",
+            ],
+            **(params.get("grid_vehicle_layer") or {}),
+        )
+        .call()
+    )
+
+    del grid_vehicle_named
+
+    grid_vehicle_combined = (
+        task(combine_map_layers_pydeck)
+        .validate()
+        .set_task_instance_id("grid_vehicle_combined")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            static_layers=[create_parcels_layer, create_conservancy_layer],
+            grouped_layers=grid_vehicle_layer,
+            **(params.get("grid_vehicle_combined") or {}),
+        )
+        .call()
+    )
+
+    del grid_vehicle_layer
+
+    grid_vehicle_map = (
+        task(draw_map)
+        .validate()
+        .set_task_instance_id("grid_vehicle_map")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            output_type="html",
+            tile_layers=configure_base_maps,
+            static=False,
+            title=None,
+            max_zoom=20,
+            legend_style={"placement": "bottom-right"},
+            geo_layers=grid_vehicle_combined,
+            view_state=gdf_image_extent,
+            **(params.get("grid_vehicle_map") or {}),
+        )
+        .call()
+    )
+
+    del grid_vehicle_combined
+
+    persist_grid_vehicle_map = (
+        task(persist_text)
+        .validate()
+        .set_task_instance_id("persist_grid_vehicle_map")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            root_path=os.environ["ECOSCOPE_WORKFLOWS_RESULTS"],
+            text=grid_vehicle_map,
+            filename="vehicle_patrol_coverage_map.html",
+            **(params.get("persist_grid_vehicle_map") or {}),
+        )
+        .call()
+    )
+
+    del grid_vehicle_map
+
+    grid_vehicle_widget = (
+        task(create_map_widget_single_view)
+        .validate()
+        .set_task_instance_id("grid_vehicle_widget")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                never,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            title="Vehicle Patrol Coverage Map",
+            data=persist_grid_vehicle_map,
+            **(params.get("grid_vehicle_widget") or {}),
+        )
+        .call()
+    )
+
+    grid_vehicle_png = (
+        task(html_to_png)
+        .validate()
+        .set_task_instance_id("grid_vehicle_png")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            output_dir=os.environ["ECOSCOPE_WORKFLOWS_RESULTS"],
+            html_path=persist_grid_vehicle_map,
+            config={
+                "full_page": False,
+                "device_scale_factor": 2.0,
+                "wait_for_timeout": 40000,
+                "max_concurrent_pages": 1,
+            },
+            **(params.get("grid_vehicle_png") or {}),
+        )
+        .call()
+    )
+
+    del persist_grid_vehicle_map
+
+    trajs_motorbike = (
+        task(filter_df)
+        .validate()
+        .set_task_instance_id("trajs_motorbike")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            df=patrol_tracks,
+            column_name="transport_type",
+            op="equal",
+            value="Motorbike",
+            values=None,
+            reset_index=True,
+            **(params.get("trajs_motorbike") or {}),
+        )
+        .call()
+    )
+
+    del patrol_tracks
+
+    grid_motorbike = (
+        task(summarize_patrol_grid)
+        .validate()
+        .set_task_instance_id("grid_motorbike")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            trajectories=trajs_motorbike,
+            meshgrid=coverage_meshgrid,
+            time_range=time_range,
+            study_area=filter_conservancy_boundary,
+            patrol_id_column="patrol_id",
+            min_minutes_away=30,
+            **(params.get("grid_motorbike") or {}),
+        )
+        .call()
+    )
+
+    del coverage_meshgrid, trajs_motorbike
+
+    grid_motorbike_patrolled = (
+        task(filter_df)
+        .validate()
+        .set_task_instance_id("grid_motorbike_patrolled")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            df=grid_motorbike,
+            column_name="patrol_count",
+            op="ne",
+            value="0",
+            values=None,
+            reset_index=False,
+            **(params.get("grid_motorbike_patrolled") or {}),
+        )
+        .call()
+    )
+
+    del grid_motorbike
+
+    grid_motorbike_4326 = (
+        task(reproject_gdf)
+        .validate()
+        .set_task_instance_id("grid_motorbike_4326")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            gdf=grid_motorbike_patrolled,
+            target_crs="EPSG:4326",
+            **(params.get("grid_motorbike_4326") or {}),
+        )
+        .call()
+    )
+
+    del grid_motorbike_patrolled
+
+    grid_motorbike_classes = (
+        task(apply_classification)
+        .validate()
+        .set_task_instance_id("grid_motorbike_classes")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            df=grid_motorbike_4326,
+            input_column_name="patrol_count",
+            output_column_name="patrol_classes",
+            label_options={
+                "label_prefix": "",
+                "label_suffix": "",
+                "label_ranges": True,
+                "label_decimals": 0,
+            },
+            classification_options={"scheme": "natural_breaks", "k": 5},
+            no_data_label=None,
+            **(params.get("grid_motorbike_classes") or {}),
+        )
+        .call()
+    )
+
+    del grid_motorbike_4326
+
+    grid_motorbike_colors = (
+        task(apply_color_map)
+        .validate()
+        .set_task_instance_id("grid_motorbike_colors")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            df=grid_motorbike_classes,
+            input_column_name="patrol_classes",
+            output_column_name="patrol_colors",
+            colormap="RdYlGn",
+            no_data_value=None,
+            no_data_color=None,
+            **(params.get("grid_motorbike_colors") or {}),
+        )
+        .call()
+    )
+
+    del grid_motorbike_classes
+
+    grid_motorbike_rounded = (
+        task(format_numeric_columns)
+        .validate()
+        .set_task_instance_id("grid_motorbike_rounded")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            df=grid_motorbike_colors,
+            columns=["km_patrolled", "hours_patrolled"],
+            decimal_places=1,
+            raise_if_not_found=False,
+            **(params.get("grid_motorbike_rounded") or {}),
+        )
+        .call()
+    )
+
+    del grid_motorbike_colors
+
+    grid_motorbike_named = (
+        task(map_columns)
+        .validate()
+        .set_task_instance_id("grid_motorbike_named")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            df=grid_motorbike_rounded,
+            drop_columns=["last_patrolled", "days_since_patrol"],
+            retain_columns=[],
+            rename_columns={
+                "patrol_count": "Patrols",
+                "visit_count": "Visits",
+                "km_patrolled": "Distance (km)",
+                "hours_patrolled": "Time on Patrol (h)",
+            },
+            raise_if_not_found=False,
+            duplicate_strategy="suffix",
+            **(params.get("grid_motorbike_named") or {}),
+        )
+        .call()
+    )
+
+    del grid_motorbike_rounded
+
+    grid_motorbike_layer = (
+        task(create_geojson_layer)
+        .validate()
+        .set_task_instance_id("grid_motorbike_layer")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            geodataframe=grid_motorbike_named,
+            data_url=None,
+            layer_style={
+                "filled": True,
+                "stroked": True,
+                "opacity": 0.6,
+                "get_fill_color": "patrol_colors",
+                "get_line_color": [33, 33, 33, 120],
+                "get_line_width": 0.5,
+                "line_width_units": "pixels",
+            },
+            legend={
+                "title": "Patrols per 1 km cell",
+                "label_column": "patrol_classes",
+                "color_column": "patrol_colors",
+                "sort": None,
+                "label_suffix": None,
+            },
+            zoom=False,
+            tooltip_columns=[
+                "Patrols",
+                "Visits",
+                "Distance (km)",
+                "Time on Patrol (h)",
+            ],
+            **(params.get("grid_motorbike_layer") or {}),
+        )
+        .call()
+    )
+
+    del grid_motorbike_named
+
+    grid_motorbike_combined = (
+        task(combine_map_layers_pydeck)
+        .validate()
+        .set_task_instance_id("grid_motorbike_combined")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            static_layers=[create_parcels_layer, create_conservancy_layer],
+            grouped_layers=grid_motorbike_layer,
+            **(params.get("grid_motorbike_combined") or {}),
+        )
+        .call()
+    )
+
+    del create_conservancy_layer, create_parcels_layer, grid_motorbike_layer
+
+    grid_motorbike_map = (
+        task(draw_map)
+        .validate()
+        .set_task_instance_id("grid_motorbike_map")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            output_type="html",
+            tile_layers=configure_base_maps,
+            static=False,
+            title=None,
+            max_zoom=20,
+            legend_style={"placement": "bottom-right"},
+            geo_layers=grid_motorbike_combined,
+            view_state=gdf_image_extent,
+            **(params.get("grid_motorbike_map") or {}),
+        )
+        .call()
+    )
+
+    del configure_base_maps, gdf_image_extent, grid_motorbike_combined
+
+    persist_grid_motorbike_map = (
+        task(persist_text)
+        .validate()
+        .set_task_instance_id("persist_grid_motorbike_map")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            root_path=os.environ["ECOSCOPE_WORKFLOWS_RESULTS"],
+            text=grid_motorbike_map,
+            filename="motorbike_patrol_coverage_map.html",
+            **(params.get("persist_grid_motorbike_map") or {}),
+        )
+        .call()
+    )
+
+    del grid_motorbike_map
+
+    grid_motorbike_widget = (
+        task(create_map_widget_single_view)
+        .validate()
+        .set_task_instance_id("grid_motorbike_widget")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                never,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            title="Motorbike Patrol Coverage Map",
+            data=persist_grid_motorbike_map,
+            **(params.get("grid_motorbike_widget") or {}),
+        )
+        .call()
+    )
+
+    grid_motorbike_png = (
+        task(html_to_png)
+        .validate()
+        .set_task_instance_id("grid_motorbike_png")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            output_dir=os.environ["ECOSCOPE_WORKFLOWS_RESULTS"],
+            html_path=persist_grid_motorbike_map,
+            config={
+                "full_page": False,
+                "device_scale_factor": 2.0,
+                "wait_for_timeout": 40000,
+                "max_concurrent_pages": 1,
+            },
+            **(params.get("grid_motorbike_png") or {}),
+        )
+        .call()
+    )
+
+    del persist_grid_motorbike_map
+
+    conservancies_3857 = (
+        task(reproject_gdf)
+        .validate()
+        .set_task_instance_id("conservancies_3857")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
         .partial(
             gdf=filter_conservancy_boundary,
             target_crs="EPSG:3857",
-            **(params.get("reproject_conservancy") or {}),
+            **(params.get("conservancies_3857") or {}),
         )
         .call()
     )
 
-    compute_cons_occupancy = (
+    del filter_conservancy_boundary
+
+    grid_all_3857 = (
+        task(reproject_gdf)
+        .validate()
+        .set_task_instance_id("grid_all_3857")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            gdf=grid_all_patrolled,
+            target_crs="EPSG:3857",
+            **(params.get("grid_all_3857") or {}),
+        )
+        .call()
+    )
+
+    del grid_all_patrolled
+
+    coverage_by_conservancy = (
         task(compute_patrol_occupancy)
         .validate()
-        .set_task_instance_id("compute_cons_occupancy")
+        .set_task_instance_id("coverage_by_conservancy")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -3253,43 +3943,22 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
-        .partial(
-            conservancies=reproject_conservancy,
-            patrol_coverage=overall_patrol_coverage,
-            **(params.get("compute_cons_occupancy") or {}),
-        )
-        .call()
-    )
-
-    persist_occupancy_df = (
-        task(persist_df)
-        .validate()
-        .set_task_instance_id("persist_occupancy_df")
-        .handle_errors()
         .with_tracing()
-        .skipif(
-            conditions=[
-                any_is_empty_df,
-                any_dependency_skipped,
-            ],
-            unpack_depth=1,
-        )
         .partial(
-            root_path=os.environ["ECOSCOPE_WORKFLOWS_RESULTS"],
-            filetype="csv",
-            df=compute_cons_occupancy,
-            filename="patrol_coverage",
-            **(params.get("persist_occupancy_df") or {}),
+            conservancies=conservancies_3857,
+            patrol_coverage=grid_all_3857,
+            **(params.get("coverage_by_conservancy") or {}),
         )
         .call()
     )
 
-    rename_occupancy_display = (
+    del conservancies_3857, grid_all_3857
+
+    rename_coverage_by_conservancy = (
         task(map_columns)
         .validate()
-        .set_task_instance_id("rename_occupancy_display")
+        .set_task_instance_id("rename_coverage_by_conservancy")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -3297,28 +3966,31 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
-            raise_if_not_found=True,
+            df=coverage_by_conservancy,
             drop_columns=[],
             retain_columns=[],
             rename_columns={
-                "conservancy_name": "Conservancy Name",
-                "conservancy_area_sqkm": "Conservancy Area(Km2)",
-                "patrolled_area_sqkm": "Patrolled Area(Km2)",
-                "occupancy_percentage": "Occupancy(%)",
+                "conservancy_name": "Conservancy",
+                "conservancy_area_sqkm": "Area (km²)",
+                "patrolled_area_sqkm": "Patrolled Area (km²)",
+                "occupancy_percentage": "Patrolled (%)",
             },
-            df=compute_cons_occupancy,
-            **(params.get("rename_occupancy_display") or {}),
+            raise_if_not_found=False,
+            duplicate_strategy="suffix",
+            **(params.get("rename_coverage_by_conservancy") or {}),
         )
         .call()
     )
 
-    occupancy_table_html = (
-        task(draw_table)
+    del coverage_by_conservancy
+
+    sort_coverage_by_conservancy = (
+        task(sort_values)
         .validate()
-        .set_task_instance_id("occupancy_table_html")
+        .set_task_instance_id("sort_coverage_by_conservancy")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -3326,27 +3998,101 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
-            dataframe=rename_occupancy_display,
+            df=rename_coverage_by_conservancy,
+            column_name="Patrolled (%)",
+            ascending=False,
+            na_position="last",
+            **(params.get("sort_coverage_by_conservancy") or {}),
+        )
+        .call()
+    )
+
+    del rename_coverage_by_conservancy
+
+    coverage_by_conservancy_csv = (
+        task(set_index_column)
+        .validate()
+        .set_task_instance_id("coverage_by_conservancy_csv")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            df=sort_coverage_by_conservancy,
+            column="Conservancy",
+            **(params.get("coverage_by_conservancy_csv") or {}),
+        )
+        .call()
+    )
+
+    persist_coverage_by_conservancy = (
+        task(persist_df)
+        .validate()
+        .set_task_instance_id("persist_coverage_by_conservancy")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            root_path=os.environ["ECOSCOPE_WORKFLOWS_RESULTS"],
+            filetype="csv",
+            df=coverage_by_conservancy_csv,
+            filename="patrol_coverage_by_conservancy",
+            columns=None,
+            sanitize=False,
+            **(params.get("persist_coverage_by_conservancy") or {}),
+        )
+        .call()
+    )
+
+    del coverage_by_conservancy_csv
+
+    coverage_table_html = (
+        task(draw_table)
+        .validate()
+        .set_task_instance_id("coverage_table_html")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            dataframe=sort_coverage_by_conservancy,
             columns=None,
             table_config={
                 "enable_sorting": True,
                 "enable_filtering": True,
-                "enable_download": False,
+                "enable_download": True,
                 "hide_header": False,
             },
-            widget_id="Conservancy Patrol Occupancy",
-            **(params.get("occupancy_table_html") or {}),
+            **(params.get("coverage_table_html") or {}),
         )
         .call()
     )
 
-    occupancy_table_url = (
+    del sort_coverage_by_conservancy
+
+    coverage_table_url = (
         task(persist_text)
         .validate()
-        .set_task_instance_id("occupancy_table_url")
+        .set_task_instance_id("coverage_table_url")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -3354,66 +4100,325 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
             root_path=os.environ["ECOSCOPE_WORKFLOWS_RESULTS"],
-            text=occupancy_table_html,
-            filename="patrol_coverage_table.html",
-            **(params.get("occupancy_table_url") or {}),
+            text=coverage_table_html,
+            filename="patrol_coverage_by_conservancy.html",
+            **(params.get("coverage_table_url") or {}),
         )
         .call()
     )
 
-    occupancy_table_widget = (
+    del coverage_table_html
+
+    coverage_by_conservancy_widget = (
         task(create_table_widget_single_view)
         .validate()
-        .set_task_instance_id("occupancy_table_widget")
+        .set_task_instance_id("coverage_by_conservancy_widget")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
-                any_is_empty_df,
-                any_dependency_skipped,
+                never,
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
-            title="Conservancy Patrol Occupancy",
-            data=occupancy_table_url,
-            **(params.get("occupancy_table_widget") or {}),
+            title="Patrol Coverage by Conservancy",
+            data=coverage_table_url,
+            **(params.get("coverage_by_conservancy_widget") or {}),
         )
         .call()
     )
 
-    mnc_events_dashboard = (
-        task(gather_dashboard)
+    del coverage_table_url
+
+    all_map_image = (
+        task(create_files_single_view)
         .validate()
-        .set_task_instance_id("mnc_events_dashboard")
+        .set_task_instance_id("all_map_image")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
-                any_is_empty_df,
-                any_dependency_skipped,
+                never,
             ],
             unpack_depth=1,
         )
+        .with_tracing()
+        .partial(files=grid_all_png, **(params.get("all_map_image") or {}))
+        .call()
+    )
+
+    del grid_all_png
+
+    effort_by_transport_file = (
+        task(create_files_single_view)
+        .validate()
+        .set_task_instance_id("effort_by_transport_file")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                never,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            files=persist_effort_by_transport,
+            **(params.get("effort_by_transport_file") or {}),
+        )
+        .call()
+    )
+
+    del persist_effort_by_transport
+
+    foot_map_image = (
+        task(create_files_single_view)
+        .validate()
+        .set_task_instance_id("foot_map_image")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                never,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(files=grid_foot_png, **(params.get("foot_map_image") or {}))
+        .call()
+    )
+
+    del grid_foot_png
+
+    vehicle_map_image = (
+        task(create_files_single_view)
+        .validate()
+        .set_task_instance_id("vehicle_map_image")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                never,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(files=grid_vehicle_png, **(params.get("vehicle_map_image") or {}))
+        .call()
+    )
+
+    del grid_vehicle_png
+
+    motorbike_map_image = (
+        task(create_files_single_view)
+        .validate()
+        .set_task_instance_id("motorbike_map_image")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                never,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(files=grid_motorbike_png, **(params.get("motorbike_map_image") or {}))
+        .call()
+    )
+
+    del grid_motorbike_png
+
+    patrols_by_purpose_file = (
+        task(create_files_single_view)
+        .validate()
+        .set_task_instance_id("patrols_by_purpose_file")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                never,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            files=persist_patrols_by_purpose,
+            **(params.get("patrols_by_purpose_file") or {}),
+        )
+        .call()
+    )
+
+    del persist_patrols_by_purpose
+
+    effort_by_ranger_file = (
+        task(create_files_single_view)
+        .validate()
+        .set_task_instance_id("effort_by_ranger_file")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                never,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            files=persist_effort_by_ranger,
+            **(params.get("effort_by_ranger_file") or {}),
+        )
+        .call()
+    )
+
+    del persist_effort_by_ranger
+
+    coverage_by_conservancy_file = (
+        task(create_files_single_view)
+        .validate()
+        .set_task_instance_id("coverage_by_conservancy_file")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                never,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            files=persist_coverage_by_conservancy,
+            **(params.get("coverage_by_conservancy_file") or {}),
+        )
+        .call()
+    )
+
+    del persist_coverage_by_conservancy
+
+    events_chart_image = (
+        task(create_files_single_view)
+        .validate()
+        .set_task_instance_id("events_chart_image")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                never,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            files=convert_events_chart_png, **(params.get("events_chart_image") or {})
+        )
+        .call()
+    )
+
+    del convert_events_chart_png
+
+    events_per_day_file = (
+        task(create_files_single_view)
+        .validate()
+        .set_task_instance_id("events_per_day_file")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                never,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            files=persist_events_per_day, **(params.get("events_per_day_file") or {})
+        )
+        .call()
+    )
+
+    del persist_events_per_day
+
+    events_by_type_file = (
+        task(create_files_single_view)
+        .validate()
+        .set_task_instance_id("events_by_type_file")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                never,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            files=persist_events_by_type, **(params.get("events_by_type_file") or {})
+        )
+        .call()
+    )
+
+    del persist_events_by_type
+
+    mnc_patrol_effort_dashboard = (
+        task(gather_dashboard)
+        .validate()
+        .set_task_instance_id("mnc_patrol_effort_dashboard")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                never,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
         .partial(
             details=workflow_details,
             widgets=[
-                foot_map_widget,
-                vh_map_widget,
-                mr_map_widget,
-                ov_map_widget,
+                grid_all_widget,
+                effort_by_transport_widget,
+                grid_foot_widget,
+                grid_vehicle_widget,
+                grid_motorbike_widget,
+                patrols_by_purpose_widget,
+                effort_by_ranger_widget,
+                coverage_by_conservancy_widget,
                 events_chart_widget,
-                patrol_summary_table_widget,
-                patrol_efforts_table_widget,
-                occupancy_table_widget,
             ],
             time_range=time_range,
             groupers=groupers,
-            **(params.get("mnc_events_dashboard") or {}),
+            files=[
+                all_map_image,
+                effort_by_transport_file,
+                foot_map_image,
+                vehicle_map_image,
+                motorbike_map_image,
+                patrols_by_purpose_file,
+                effort_by_ranger_file,
+                coverage_by_conservancy_file,
+                events_chart_image,
+                events_per_day_file,
+                events_by_type_file,
+            ],
+            **(params.get("mnc_patrol_effort_dashboard") or {}),
         )
         .call()
     )
 
-    return mnc_events_dashboard
+    del (
+        workflow_details,
+        time_range,
+        groupers,
+        events_chart_widget,
+        patrols_by_purpose_widget,
+        effort_by_transport_widget,
+        effort_by_ranger_widget,
+        grid_all_widget,
+        grid_foot_widget,
+        grid_vehicle_widget,
+        grid_motorbike_widget,
+        coverage_by_conservancy_widget,
+        all_map_image,
+        effort_by_transport_file,
+        foot_map_image,
+        vehicle_map_image,
+        motorbike_map_image,
+        patrols_by_purpose_file,
+        effort_by_ranger_file,
+        coverage_by_conservancy_file,
+        events_chart_image,
+        events_per_day_file,
+        events_by_type_file,
+    )
+
+    return mnc_patrol_effort_dashboard

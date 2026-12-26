@@ -24,32 +24,21 @@
       "additionalProperties": false,
       "properties": {
         "since": {
+          "description": "The start time",
           "format": "date-time",
           "title": "Since",
-          "type": "string",
-          "description": "The start time"
+          "type": "string"
         },
         "until": {
+          "description": "The end time",
           "format": "date-time",
           "title": "Until",
-          "type": "string",
-          "description": "The end time"
+          "type": "string"
         },
         "timezone": {
-          "allOf": [
-            {
-              "$ref": "#/$defs/TimezoneInfo"
-            }
-          ],
+          "$ref": "#/$defs/TimezoneInfo",
           "default": null,
           "title": "Timezone"
-        },
-        "time_format": {
-          "default": "%d %b %Y %H:%M:%S",
-          "title": "Time Format",
-          "type": "string",
-          "description": "The time format",
-          "ecoscope:advanced": true
         }
       },
       "required": [
@@ -65,8 +54,8 @@
       "properties": {
         "data_source": {
           "$ref": "#/$defs/EarthRangerConnection",
-          "title": "",
-          "description": "Select one of your configured data sources."
+          "description": "Select one of your configured data sources.",
+          "title": ""
         }
       },
       "required": [
@@ -75,27 +64,18 @@
       "type": "object",
       "title": "Connect to EarthRanger"
     },
-    "Map Zoom & Extent": {
-      "type": "object",
-      "description": "Calculate the geographic extent of the movement tracks and determine an appropriate zoom level and center point for the map. This ensures that all tracks are visible and well-framed when the map is rendered.",
-      "ecoscope:task_group": true,
+    "time_frequency": {
+      "additionalProperties": false,
       "properties": {
-        "zoom_to_envelope": {
-          "additionalProperties": false,
-          "properties": {
-            "expansion_factor": {
-              "default": 1.5,
-              "title": "Expansion Factor",
-              "type": "number",
-              "description": "Factor to expand the bounding box (e.g., 1.2 = 20% larger)",
-              "ecoscope:advanced": true
-            }
-          },
-          "required": [],
-          "type": "object",
-          "title": ""
+        "time_frequency": {
+          "$ref": "#/$defs/TimeFrequencyChoice",
+          "default": "Auto",
+          "description": "Auto picks the period from how long the report covers: up to 2 months by day, up to 6 months by week, up to 5 years by month, longer by year. Or choose a period."
         }
-      }
+      },
+      "required": [],
+      "type": "object",
+      "title": "Time Period for Charts"
     }
   },
   "$defs": {
@@ -139,6 +119,21 @@
       ],
       "title": "EarthRangerConnection",
       "type": "object"
+    },
+    "TimeFrequencyChoice": {
+      "description": "The form's choice of period: Auto, which goes by the time range, or a fixed one.",
+      "enum": [
+        "Auto",
+        "Year",
+        "Quarter",
+        "Month",
+        "Week",
+        "Day",
+        "Hour",
+        "Minute"
+      ],
+      "title": "TimeFrequencyChoice",
+      "type": "string"
     }
   },
   "uiSchema": {
@@ -152,15 +147,14 @@
       "ui:order": [
         "since",
         "until",
-        "timezone",
-        "time_format"
+        "timezone"
       ]
     },
     "ui:order": [
       "workflow_details",
       "time_range",
       "er_client_name",
-      "Map Zoom & Extent"
+      "time_frequency"
     ]
   },
   "additionalProperties": false
