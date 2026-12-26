@@ -79,6 +79,9 @@ from ecoscope.platform.tasks.transformation import (
     merge_two_dataframes as merge_two_dataframes,
 )
 from ecoscope.platform.tasks.transformation import sort_values as sort_values
+from ecoscope_workflows_ext_custom.tasks.analysis import (
+    count_shifts_by_category as count_shifts_by_category,
+)
 from ecoscope_workflows_ext_custom.tasks.config import (
     resolve_tick_frequency as resolve_tick_frequency,
 )
@@ -118,6 +121,7 @@ from ecoscope_workflows_ext_custom.tasks.transformation import (
 from ecoscope_workflows_ext_mnc.tasks.io import (
     compute_patrol_occupancy as compute_patrol_occupancy,
 )
+from ecoscope_workflows_ext_mnc.tasks.io import get_choice_names as get_choice_names
 from ecoscope_workflows_ext_mnc.tasks.io import load_mnc_file as load_mnc_file
 from ecoscope_workflows_ext_mnc.tasks.transformation import filter_notna as filter_notna
 from ecoscope_workflows_ext_mnc.tasks.transformation import (
@@ -1142,6 +1146,27 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .call()
     )
 
+    choice_names = (
+        task(get_choice_names)
+        .validate()
+        .set_task_instance_id("choice_names")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            client=er_client_name,
+            choice_fields=["patrol_transport", "patrol_purpose", "Employee_list"],
+            **(params.get("choice_names") or {}),
+        )
+        .call()
+    )
+
     patrol_details = (
         task(get_patrol_details)
         .validate()
@@ -1159,12 +1184,18 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             events=get_events_data,
             form_event_types=["patrol_info", "patrol_information"],
             readable_codes=True,
+            choice_names=choice_names,
+            choice_fields={
+                "transport_type": "patrol_transport",
+                "patrol_purpose": "patrol_purpose",
+                "participants": "Employee_list",
+            },
             **(params.get("patrol_details") or {}),
         )
         .call()
     )
 
-    del get_events_data, get_patrol_legs
+    del get_events_data, get_patrol_legs, choice_names
 
     patrol_details_filled = (
         task(fill_na)
@@ -1698,7 +1729,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .call()
     )
 
-    del rename_trajs, get_patrol_legs_in_range
+    del rename_trajs
 
     effort_by_transport = (
         task(summarize_df)
@@ -1946,8 +1977,6 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         )
         .call()
     )
-
-    del patrol_details
 
     explode_participants = (
         task(explode)
@@ -2299,6 +2328,189 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
     )
 
     del effort_by_ranger_table_url
+
+    legs_with_details = (
+        task(merge_two_dataframes)
+        .validate()
+        .set_task_instance_id("legs_with_details")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            left=get_patrol_legs_in_range,
+            right=patrol_details,
+            how="inner",
+            on="patrol_id",
+            left_on=None,
+            right_on=None,
+            left_index=False,
+            right_index=False,
+            fillna_value=None,
+            **(params.get("legs_with_details") or {}),
+        )
+        .call()
+    )
+
+    del patrol_details, get_patrol_legs_in_range
+
+    ranger_shifts = (
+        task(count_shifts_by_category)
+        .validate()
+        .set_task_instance_id("ranger_shifts")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            df=legs_with_details,
+            start_column="segment_start",
+            category_column="patrol_purpose",
+            people_column="participants",
+            timezone="Africa/Nairobi",
+            person_label="Ranger",
+            people_id_column=None,
+            apply_time_window=True,
+            window_categories=["Night"],
+            window_start="20:00",
+            window_end="05:00",
+            **(params.get("ranger_shifts") or {}),
+        )
+        .call()
+    )
+
+    del legs_with_details
+
+    ranger_shifts_csv = (
+        task(set_index_column)
+        .validate()
+        .set_task_instance_id("ranger_shifts_csv")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            df=ranger_shifts, column="Ranger", **(params.get("ranger_shifts_csv") or {})
+        )
+        .call()
+    )
+
+    persist_ranger_shifts = (
+        task(persist_df)
+        .validate()
+        .set_task_instance_id("persist_ranger_shifts")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            root_path=os.environ["ECOSCOPE_WORKFLOWS_RESULTS"],
+            filetype="csv",
+            df=ranger_shifts_csv,
+            filename="ranger_shifts",
+            columns=None,
+            sanitize=False,
+            **(params.get("persist_ranger_shifts") or {}),
+        )
+        .call()
+    )
+
+    del ranger_shifts_csv
+
+    ranger_shifts_table_html = (
+        task(draw_table)
+        .validate()
+        .set_task_instance_id("ranger_shifts_table_html")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            dataframe=ranger_shifts,
+            columns=None,
+            table_config={
+                "enable_sorting": True,
+                "enable_filtering": True,
+                "enable_download": True,
+                "hide_header": False,
+            },
+            **(params.get("ranger_shifts_table_html") or {}),
+        )
+        .call()
+    )
+
+    del ranger_shifts
+
+    ranger_shifts_table_url = (
+        task(persist_text)
+        .validate()
+        .set_task_instance_id("ranger_shifts_table_url")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            root_path=os.environ["ECOSCOPE_WORKFLOWS_RESULTS"],
+            text=ranger_shifts_table_html,
+            filename="ranger_shifts.html",
+            **(params.get("ranger_shifts_table_url") or {}),
+        )
+        .call()
+    )
+
+    del ranger_shifts_table_html
+
+    ranger_shifts_widget = (
+        task(create_table_widget_single_view)
+        .validate()
+        .set_task_instance_id("ranger_shifts_widget")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                never,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            title="Ranger Shifts by Patrol Purpose",
+            data=ranger_shifts_table_url,
+            **(params.get("ranger_shifts_widget") or {}),
+        )
+        .call()
+    )
+
+    del ranger_shifts_table_url
 
     coverage_meshgrid = (
         task(create_meshgrid)
@@ -4239,6 +4451,26 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
 
     del persist_effort_by_ranger
 
+    ranger_shifts_file = (
+        task(create_files_single_view)
+        .validate()
+        .set_task_instance_id("ranger_shifts_file")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                never,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            files=persist_ranger_shifts, **(params.get("ranger_shifts_file") or {})
+        )
+        .call()
+    )
+
+    del persist_ranger_shifts
+
     coverage_by_conservancy_file = (
         task(create_files_single_view)
         .validate()
@@ -4344,6 +4576,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
                 effort_by_ranger_widget,
                 coverage_by_conservancy_widget,
                 events_chart_widget,
+                ranger_shifts_widget,
             ],
             time_range=time_range,
             groupers=groupers,
@@ -4355,6 +4588,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
                 motorbike_map_image,
                 patrols_by_purpose_file,
                 effort_by_ranger_file,
+                ranger_shifts_file,
                 coverage_by_conservancy_file,
                 events_chart_image,
                 events_per_day_file,
@@ -4373,6 +4607,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         patrols_by_purpose_widget,
         effort_by_transport_widget,
         effort_by_ranger_widget,
+        ranger_shifts_widget,
         grid_all_widget,
         grid_foot_widget,
         grid_vehicle_widget,
@@ -4385,6 +4620,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         motorbike_map_image,
         patrols_by_purpose_file,
         effort_by_ranger_file,
+        ranger_shifts_file,
         coverage_by_conservancy_file,
         events_chart_image,
         events_per_day_file,

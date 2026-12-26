@@ -5,7 +5,7 @@
 # days in Nairobi time. They cover all three places Mara North keeps a patrol's details: the old
 # "Patrol Information" form (October), the "Patrol info" form (November) and the patrol itself
 # (December).
-# mock-utc: the same data with the time zone left empty (days in UTC).
+# mock-utc: the same data with the time zone left empty (days in UTC), and Night shifts only.
 # CI runs the mock cases only (--mock-only). The map layers ship with ext-mnc, so the mock cases
 # need no download either.
 #
@@ -32,6 +32,11 @@ mock:
     er_client_name:
       data_source:
         name: mock
+    ranger_shifts:
+      categories:
+        - Night
+        - Joint
+        - Cattle monitoring
 
 mock-utc:
   name: Mock data, no time zone
@@ -49,6 +54,9 @@ mock-utc:
     er_client_name:
       data_source:
         name: mock
+    ranger_shifts:
+      categories:
+        - Night
 
 mnc-live:
   name: Mara North (live)
@@ -70,3 +78,7 @@ mnc-live:
     er_client_name:
       data_source:
         name: mnc
+    ranger_shifts:
+      categories:
+        - Night
+        - Joint

@@ -170,6 +170,7 @@ run_single_test_case() {
         "WT_TASK_MOCK_IO__ECOSCOPE_PLATFORM_TASKS_IO_GET_PATROLS:patrols.example-return.parquet"
         "WT_TASK_MOCK_IO__ECOSCOPE_PLATFORM_TASKS_IO_GET_PATROL_SEGMENTS_FROM_PATROLS_DF:patrol-legs.example-return.parquet"
         "WT_TASK_MOCK_IO__ECOSCOPE_PLATFORM_TASKS_IO_GET_PATROL_OBSERVATIONS_FROM_PATROLS_DF:patrol-observations.example-return.parquet"
+        "WT_TASK_MOCK_IO__ECOSCOPE_WORKFLOWS_EXT_MNC_TASKS_IO_GET_CHOICE_NAMES:choice-names.example-return.parquet"
     )
     for pair in "${mock_vars[@]}"; do
         unset "${pair%%:*}"

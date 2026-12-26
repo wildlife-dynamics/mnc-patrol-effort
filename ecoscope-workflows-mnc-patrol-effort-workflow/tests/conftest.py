@@ -47,6 +47,7 @@ IO_TASKS_IMPORTABLE_REFERENCES = [
     "ecoscope.platform.tasks.io.get_event_type_display_names_from_events",
     "ecoscope.platform.tasks.io.get_patrols",
     "ecoscope.platform.tasks.io.get_patrol_segments_from_patrols_df",
+    "ecoscope_workflows_ext_mnc.tasks.io.get_choice_names",
     "ecoscope.platform.tasks.io.get_patrol_observations_from_patrols_df",
     "ecoscope.platform.tasks.io.get_patrol_segments_from_patrols_df",
 ]

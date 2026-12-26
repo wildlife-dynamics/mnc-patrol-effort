@@ -5,7 +5,8 @@ metadata:
   description: >-
     Where and how much Mara North Conservancy's rangers patrol, from EarthRanger patrols: patrol
     coverage on a 1 km grid, overall and for foot, vehicle and motorbike patrols; patrols,
-    distance and time per transport, purpose and ranger; the share of each conservancy patrolled;
+    distance and time per transport, purpose and ranger; each ranger's shifts by patrol purpose;
+    the share of each conservancy patrolled;
     and the events recorded, on one dashboard, with every table, map and chart also offered as a
     file to download. Reads each patrol's details from the Patrol Information form, the Patrol
     info form or the patrol itself, so a report can span the changes between them.
@@ -31,15 +32,23 @@ metadata:
     - name: Patrols by purpose
       type: table
       description: >-
-        Patrols per purpose (Routine, Night, Cattle Monitoring, ...). Saved as
+        Patrols per purpose (Routine, Night, Cattle monitoring, ...). Saved as
         patrols_by_purpose.csv.
       indicators:
         - name: Patrol effort
     - name: Patrol effort by ranger
       type: table
       description: >-
-        Patrols, distance and time per ranger, each participant credited with the whole patrol.
-        Saved as patrol_effort_by_ranger.csv.
+        Patrols, distance and time per ranger, each participant credited with the patrol's full
+        distance and time within the time range. Saved as patrol_effort_by_ranger.csv.
+      indicators:
+        - name: Patrol effort
+    - name: Ranger shifts by patrol purpose
+      type: table
+      description: >-
+        Per ranger, the distinct shifts (days or nights) on patrols of each purpose chosen on the
+        form, plus the total. Night patrols count when they start between 20:00 and 05:00 Nairobi
+        time. Saved as ranger_shifts.csv.
       indicators:
         - name: Patrol effort
     - name: Patrol coverage by conservancy
@@ -88,6 +97,38 @@ requirements:
   - name: pydeck
     version: ==0.9.2
     channel: conda-forge
+
+# The patrol purposes for the ranger shifts table, as ticks: Mara North's patrol_purpose choices in
+# EarthRanger, by the names EarthRanger shows ("HWC response"), the last one retired but still on
+# older forms. Add a new purpose here when Mara North adds one to the patrol form.
+rjsf-overrides:
+  # The events chart's periods, as in the other MNC reports: no Hour or Minute.
+  $defs:
+    TimeFrequencyChoice.enum: ["Auto", "Day", "Week", "Month", "Quarter", "Year"]
+    TimeFrequencyChoice.default: "Auto"
+  properties:
+    ranger_shifts.properties.categories.title: " "
+    ranger_shifts.properties.categories.description: "Tick the patrol purposes to count. The table gets a column of shifts for each, plus the total."
+    ranger_shifts.properties.categories.uniqueItems: true
+    ranger_shifts.properties.categories.default:
+      - Night
+      - Joint
+    ranger_shifts.properties.categories.items.enum:
+      - Routine
+      - Joint
+      - Night
+      - Total wildlife count
+      - Cattle monitoring
+      - Compensation verification
+      - HWC response
+      - Airstrip monitoring
+      - Snare sweep
+      - Medical assistance
+      - Carbon
+      - Field trip
+      - Vehicle to service
+      - Training
+      - Other (Specify in notes)
 
 task-instance-defaults:
   skipif:
@@ -565,6 +606,18 @@ workflow:
       truncate_to_time_range: false
       raise_on_empty: false
 
+  # The record and both forms store codes (cattle_monitoring, jane_doe) from these choice lists;
+  # the details below are shown with the names EarthRanger gives them.
+  - name: Names for the stored codes
+    id: choice_names
+    task: get_choice_names
+    partial:
+      client: ${{ workflow.er_client_name.return }}
+      choice_fields:
+        - patrol_transport
+        - patrol_purpose
+        - Employee_list
+
   # Runs when there are patrols even if no events came back (newer patrols carry their details).
   - name: Patrol details from the patrol and its forms
     id: patrol_details
@@ -578,7 +631,13 @@ workflow:
       form_event_types:
         - patrol_info
         - patrol_information
+      # A code no choice list names (a retired choice missing from the list) is made readable.
       readable_codes: true
+      choice_names: ${{ workflow.choice_names.return }}
+      choice_fields:
+        transport_type: patrol_transport
+        patrol_purpose: patrol_purpose
+        participants: Employee_list
 
   - name: Transport type not recorded
     id: patrol_details_filled
@@ -938,7 +997,7 @@ workflow:
       data: ${{ workflow.effort_by_transport_table_url.return }}
 
   # 7. --- Patrol effort by ranger ---
-  # Every participant gets the whole patrol's distance and time.
+  # Every participant gets the patrol's full distance and time within the time range.
   - name: Participants of each patrol
     id: patrol_participants
     task: map_columns
@@ -1101,6 +1160,91 @@ workflow:
     partial:
       title: "Patrol Effort by Ranger"
       data: ${{ workflow.effort_by_ranger_table_url.return }}
+
+  # 7b. --- Ranger shifts by patrol purpose ---
+  # A shift is a day or a night a ranger was out on patrols of a purpose, however many patrols
+  # or legs that was. A Night patrol counts only when its leg starts between 20:00 and 05:00
+  # Nairobi time, and is dated by the evening the night began; other purposes count at any hour,
+  # by calendar day. A day and a night on the same date are two shifts. Purpose and participants
+  # come from the patrol details above (patrol record or forms), so older months count too.
+  - name: Patrol details on each leg
+    id: legs_with_details
+    task: ecoscope.platform.tasks.transformation.merge_two_dataframes
+    partial:
+      left: ${{ workflow.get_patrol_legs_in_range.return }}
+      right: ${{ workflow.patrol_details.return }}
+      how: inner
+      on: patrol_id
+      left_on: null
+      right_on: null
+      left_index: false
+      right_index: false
+      fillna_value: null
+
+  - name: Ranger Shifts by Patrol Purpose
+    id: ranger_shifts
+    task: count_shifts_by_category
+    partial:
+      df: ${{ workflow.legs_with_details.return }}
+      start_column: segment_start
+      category_column: patrol_purpose
+      people_column: participants
+      timezone: Africa/Nairobi
+      person_label: Ranger
+      people_id_column: null
+      apply_time_window: true
+      window_categories:
+        - Night
+      window_start: "20:00"
+      window_end: "05:00"
+
+  - name: Use the ranger as the shifts CSV's first column
+    id: ranger_shifts_csv
+    task: set_index_column
+    partial:
+      df: ${{ workflow.ranger_shifts.return }}
+      column: Ranger
+
+  - name: Save ranger shifts (CSV)
+    id: persist_ranger_shifts
+    task: persist_df
+    partial:
+      root_path: ${{ env.ECOSCOPE_WORKFLOWS_RESULTS }}
+      filetype: csv
+      df: ${{ workflow.ranger_shifts_csv.return }}
+      filename: ranger_shifts
+      columns: null
+      sanitize: false
+
+  - name: Draw ranger shifts table
+    id: ranger_shifts_table_html
+    task: draw_table
+    partial:
+      dataframe: ${{ workflow.ranger_shifts.return }}
+      columns: null
+      table_config:
+        enable_sorting: true
+        enable_filtering: true
+        enable_download: true
+        hide_header: false
+
+  - name: Save ranger shifts table (HTML)
+    id: ranger_shifts_table_url
+    task: persist_text
+    partial:
+      root_path: ${{ env.ECOSCOPE_WORKFLOWS_RESULTS }}
+      text: ${{ workflow.ranger_shifts_table_html.return }}
+      filename: ranger_shifts.html
+
+  - name: Create ranger shifts table widget
+    id: ranger_shifts_widget
+    task: create_table_widget_single_view
+    skipif:
+      conditions:
+        - never
+    partial:
+      title: "Ranger Shifts by Patrol Purpose"
+      data: ${{ workflow.ranger_shifts_table_url.return }}
 
   # 8. --- Coverage maps ---
   # The conservancies around Mara North in 1 km cells; each cell's colour is the number of
@@ -1988,6 +2132,15 @@ workflow:
     partial:
       files: ${{ workflow.persist_effort_by_ranger.return }}
 
+  - name: Ranger shifts file
+    id: ranger_shifts_file
+    task: create_files_single_view
+    skipif:
+      conditions:
+        - never
+    partial:
+      files: ${{ workflow.persist_ranger_shifts.return }}
+
   - name: Patrol coverage by conservancy file
     id: coverage_by_conservancy_file
     task: create_files_single_view
@@ -2042,6 +2195,7 @@ workflow:
         - ${{ workflow.effort_by_ranger_widget.return }}
         - ${{ workflow.coverage_by_conservancy_widget.return }}
         - ${{ workflow.events_chart_widget.return }}
+        - ${{ workflow.ranger_shifts_widget.return }}
       time_range: ${{ workflow.time_range.return }}
       groupers: ${{ workflow.groupers.return }}
       files:
@@ -2052,6 +2206,7 @@ workflow:
         - ${{ workflow.motorbike_map_image.return }}
         - ${{ workflow.patrols_by_purpose_file.return }}
         - ${{ workflow.effort_by_ranger_file.return }}
+        - ${{ workflow.ranger_shifts_file.return }}
         - ${{ workflow.coverage_by_conservancy_file.return }}
         - ${{ workflow.events_chart_image.return }}
         - ${{ workflow.events_per_day_file.return }}

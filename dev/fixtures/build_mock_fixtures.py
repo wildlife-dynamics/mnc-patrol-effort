@@ -10,6 +10,8 @@ EarthRanger steps, so a run never calls EarthRanger:
 - ``get_patrol_segments_from_patrols_df``: ``patrol-legs.example-return.parquet``, one leg per
   patrol, with ``patrol_segment_details`` as a JSON string as EarthRanger sends it;
 - ``get_patrol_observations_from_patrols_df``: ``patrol-observations.example-return.parquet``.
+- ``get_choice_names``: ``choice-names.example-return.parquet``, the names EarthRanger would give
+  the codes (purposes as on Mara North's list, e.g. "Cattle monitoring"; made-up ranger names).
 
 Everything in it is made up (seeded, so a rebuild writes the same data), from 1 October to
 31 December 2026 in Nairobi time, and follows how Mara North records patrols (checked in
@@ -51,6 +53,7 @@ NAMED_EVENTS = MOCK_IO / "patrol-events-named.example-return.parquet"
 PATROLS = MOCK_IO / "patrols.example-return.parquet"
 LEGS = MOCK_IO / "patrol-legs.example-return.parquet"
 OBSERVATIONS = MOCK_IO / "patrol-observations.example-return.parquet"
+CHOICE_NAMES = MOCK_IO / "choice-names.example-return.parquet"
 
 TZ = "Africa/Nairobi"
 FIRST_DAY = pd.Timestamp("2026-10-01")
@@ -172,6 +175,15 @@ def _patrols(rng):
                     "where": where,
                 }
             )
+            # Night patrols go out after dark, inside the 20:00-05:00 night shift window. No extra
+            # random draws, so the rest of the data stays as it was.
+            if patrols[-1]["purpose"] == "night":
+                local = start.tz_convert(TZ)
+                patrols[-1]["start"] = (
+                    (day + pd.Timedelta(hours=20, minutes=local.minute))
+                    .tz_localize(TZ)
+                    .tz_convert("UTC")
+                )
     return patrols
 
 
@@ -377,6 +389,28 @@ def _observations(rng, patrols, tracks, subjects, leg_ids):
     )
 
 
+# The names EarthRanger would show for the codes, as get_choice_names returns them. Purposes and
+# transports are spelt as on Mara North's lists; one ranger's name differs from their code, as
+# happens on real sites.
+def _choice_names() -> pd.DataFrame:
+    purposes = {
+        "routine": "Routine",
+        "night": "Night",
+        "cattle_monitoring": "Cattle monitoring",
+        "joint": "Joint",
+        "total_wildlife_count": "Total wildlife count",
+    }
+    transports = {"foot": "Foot", "vehicle": "Vehicle", "motorbike": "Motorbike"}
+    people = {r: r.replace("_", " ").title() for r in RANGERS}
+    people["ranger_l"] = "Ranger Ella"
+    rows = (
+        [("patrol_purpose", k, v) for k, v in purposes.items()]
+        + [("patrol_transport", k, v) for k, v in transports.items()]
+        + [("Employee_list", k, v) for k, v in people.items()]
+    )
+    return pd.DataFrame(rows, columns=["field", "value", "display"])
+
+
 def main() -> None:
     rng = np.random.default_rng(SEED)
     patrols = _patrols(rng)
@@ -406,12 +440,13 @@ def main() -> None:
     pd.DataFrame(records).to_parquet(PATROLS)
     pd.DataFrame(legs).to_parquet(LEGS)
     observations.to_parquet(OBSERVATIONS)
+    _choice_names().to_parquet(CHOICE_NAMES)
 
     where = pd.Series([p["where"] for p in patrols]).value_counts().to_dict()
     print(f"{len(patrols)} patrols by where their details are kept: {where}")
     print(f"{len(events)} events: {events['event_type'].value_counts().to_dict()}")
     print(f"{len(observations)} observations")
-    for path in (EVENTS, NAMED_EVENTS, PATROLS, LEGS, OBSERVATIONS):
+    for path in (EVENTS, NAMED_EVENTS, PATROLS, LEGS, OBSERVATIONS, CHOICE_NAMES):
         print(f"  {path.name}: {path.stat().st_size / 1e3:.0f} kB")
 
 

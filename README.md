@@ -20,8 +20,9 @@ Documentation: **[wildlife-dynamics.github.io/mnc-patrol-effort](https://wildlif
 | **Patrol Coverage Map** | The conservancies in 1 km cells, each coloured by how many patrols crossed it (five classes, red for few to green for many) |
 | **Patrol Effort by Transport** | Patrols, distance (km) and time on patrol (h) for foot, vehicle and motorbike patrols |
 | **Foot / Vehicle / Motorbike Patrol Coverage Map** | The coverage map for each transport on its own |
-| **Patrols by Purpose** | Patrols per purpose (Routine, Night, Cattle Monitoring, ...), most first |
+| **Patrols by Purpose** | Patrols per purpose (Routine, Night, Cattle monitoring, ...), most first |
 | **Patrol Effort by Ranger** | Patrols, distance and time per ranger, longest distance first. Each participant gets the patrol's full distance and time within the time range |
+| **Ranger Shifts by Patrol Purpose** | Per ranger, the number of shifts (days or nights) on patrols of each purpose ticked on the form, plus their total. Night and Joint by default |
 | **Patrol Coverage by Conservancy** | Each conservancy's area, the area of its 1 km cells that patrols crossed, and that as a percentage |
 | **Events Recorded** | Events recorded per period, as a line chart |
 
@@ -40,6 +41,7 @@ offers every table as a CSV and every map and chart as a PNG:
 | `foot_patrol_coverage_map.png`, `vehicle_patrol_coverage_map.png`, `motorbike_patrol_coverage_map.png` | The coverage map per transport |
 | `patrols_by_purpose.csv` | Patrols by Purpose |
 | `patrol_effort_by_ranger.csv` | Patrol Effort by Ranger |
+| `ranger_shifts.csv` | Ranger Shifts by Patrol Purpose |
 | `patrol_coverage_by_conservancy.csv` | Patrol Coverage by Conservancy |
 | `events_recorded_chart.png` | Events Recorded |
 | `events_per_day.csv`, `events_per_day_by_type.csv` | Events per day, in all and per event type |
@@ -107,8 +109,11 @@ step in detail and explains every map and table.
 3. Fetch the finished patrols in the time range, of every type, including patrols that started
    before it or ended after it, and their legs.
 4. Read each patrol's transport, purpose and participants (`get_patrol_details`) from its legs and
-   its Patrol Information and Patrol info forms, as above. Codes become words (`cattle_monitoring`
-   → Cattle Monitoring, `eric_sairowua` → Eric Sairowua). A patrol with no transport or purpose
+   its Patrol Information and Patrol info forms, as above. The stored codes are shown by the names
+   EarthRanger gives them in Mara North's choice lists (`get_choice_names`: transport, patrol
+   purpose and the employee list), whichever of the three places they came from, so
+   `human_wildlife_conflict_response` reads "HWC response" and a ranger appears under one name. A
+   code that isn't on its list is made readable instead (`snare_sweep` → Snare Sweep). A patrol with no transport or purpose
    shows *Not recorded* for it; a patrol with no details at all is left out.
 5. Fetch each patrol's track and turn it into segments (`relocations_to_trajectory`). Segments
    outside the limits for the patrol's transport are dropped as GPS errors or pauses:
@@ -127,6 +132,11 @@ step in detail and explains every map and table.
    transport.
 7. **Effort by ranger:** each patrol's distance and time, credited in full to every participant.
    Three rangers on one 10 km patrol each get 10 km.
+   **Shifts by patrol purpose** (`count_shifts_by_category`): each patrol leg in the time range
+   with its patrol's purpose and participants; per ranger, the distinct shifts on patrols of each
+   purpose ticked on the form. A Night leg counts only if it starts between 20:00 and 05:00
+   Nairobi time and belongs to the night that began that evening; other purposes count at any
+   hour, by calendar day. A day and a night on the same date are two shifts.
 8. **Coverage maps** (`create_meshgrid` and `summarize_patrol_grid`): the conservancies in 1 km
    cells, cut to the conservancy boundary at the edges; a cell's value is the number of patrols
    whose segments cross it. The colours split the counts into five classes at the natural breaks

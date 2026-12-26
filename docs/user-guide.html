@@ -86,6 +86,14 @@
       </tbody>
     </table>
 
+    <h3 id="shifts-form">Ranger Shifts by Patrol Purpose</h3>
+    <table>
+      <thead><tr><th>Field</th><th>Description</th><th>Default</th></tr></thead>
+      <tbody>
+        <tr><td>Patrol purposes</td><td>Tick the patrol purposes to count shifts for: Mara North's patrol purposes as EarthRanger names them, from Routine to Training (and Other, which older forms still have). The table gets a column for each ticked purpose and a total.</td><td><code>Night</code>, <code>Joint</code></td></tr>
+      </tbody>
+    </table>
+
     <h2 id="run">3. Run it</h2>
     <p>Click <strong>Submit</strong>. The workflow then:</p>
     <ol>
@@ -111,6 +119,7 @@
     <ul>
       <li>When a patrol has details in more than one place, the patrol itself comes first, then its forms, oldest first. The first one that has a transport decides the transport; the same for the purpose.</li>
       <li><strong>Participants</strong> are everyone named in any of them.</li>
+      <li>Names are shown as EarthRanger shows them in Mara North's lists ("HWC response", each ranger's name as on the employee list), wherever they were recorded, so a ranger appears under one name.</li>
       <li>A form linked to two patrols (a joint patrol) counts for both.</li>
       <li>A patrol with no transport or no purpose shows <em>Not recorded</em> for it. A patrol with no details anywhere is left out of the report.</li>
     </ul>
@@ -140,6 +149,7 @@
         <tr><td>Foot, Vehicle and Motorbike Patrol Coverage Map</td><td>The coverage map for each transport on its own. Each has its own classes, so a green cell on the foot map and on the vehicle map can stand for different numbers.</td></tr>
         <tr><td>Patrols by Purpose</td><td>The number of patrols per purpose, most first. <em>Not recorded</em> is patrols whose purpose was left empty.</td></tr>
         <tr><td>Patrol Effort by Ranger</td><td>One row per ranger, longest distance first. Each ranger gets the full distance and time, within the time range, of every patrol they were on: three rangers on one 10 km patrol each get 10 km. So the rangers' distances add up to more than the transport table's total.</td></tr>
+        <tr><td>Ranger Shifts by Patrol Purpose</td><td>One row per ranger, with a <strong>Shifts</strong> column for each purpose ticked on the form and <strong>Total Shifts</strong>. A shift is a day or a night a ranger was out on patrols of that purpose, however many patrols it was. A Night patrol counts only if it starts between 20:00 and 05:00 Nairobi time, and belongs to the night that began that evening; other purposes count at any hour, by calendar day. A day and a night on the same date are two shifts, so <strong>Total Shifts</strong> counts each ranger's distinct shifts across the ticked purposes.</td></tr>
         <tr><td>Patrol Coverage by Conservancy</td><td>Each conservancy's <strong>Area (km²)</strong>, its <strong>Patrolled Area (km²)</strong> (the part covered by cells a patrol crossed) and that as <strong>Patrolled (%)</strong>.</td></tr>
         <tr><td>Events Recorded</td><td>The events recorded per period (the <em>Time Frequency</em> on the form), leaving out distance counts and airstrip operations. Hover over a point to read the number.</td></tr>
       </tbody>
@@ -156,7 +166,7 @@
     <h2 id="downloads">5. Download the tables, maps and chart</h2>
     <p>There are two ways to take the results away:</p>
     <ul>
-      <li><strong>From a table:</strong> each of the four tables has a download button in its widget, which saves the table as a CSV.</li>
+      <li><strong>From a table:</strong> each of the five tables has a download button in its widget, which saves the table as a CSV.</li>
       <li><strong>From the Files list:</strong> the dashboard lists every table as a CSV and every map and the chart as a PNG image. Click a file to download it.</li>
     </ul>
     <table>
@@ -167,6 +177,7 @@
         <tr><td><code>foot_patrol_coverage_map.png</code>, <code>vehicle_patrol_coverage_map.png</code>, <code>motorbike_patrol_coverage_map.png</code></td><td>The coverage map for each transport</td></tr>
         <tr><td><code>patrols_by_purpose.csv</code></td><td>Patrols by Purpose: <code>Patrol Purpose</code>, <code>Patrols</code></td></tr>
         <tr><td><code>patrol_effort_by_ranger.csv</code></td><td>Patrol Effort by Ranger: <code>Ranger</code>, <code>Patrols</code>, <code>Distance (km)</code>, <code>Time on Patrol (h)</code></td></tr>
+        <tr><td><code>ranger_shifts.csv</code></td><td>Ranger Shifts by Patrol Purpose: <code>Ranger</code>, a <code>&lt;Purpose&gt; Shifts</code> column per ticked purpose, <code>Total Shifts</code></td></tr>
         <tr><td><code>patrol_coverage_by_conservancy.csv</code></td><td>Patrol Coverage by Conservancy: <code>Conservancy</code>, <code>Area (km²)</code>, <code>Patrolled Area (km²)</code>, <code>Patrolled (%)</code></td></tr>
         <tr><td><code>events_recorded_chart.png</code></td><td>Events Recorded chart</td></tr>
         <tr><td><code>events_per_day.csv</code></td><td>Events per day: <code>Date</code>, <code>Events</code></td></tr>

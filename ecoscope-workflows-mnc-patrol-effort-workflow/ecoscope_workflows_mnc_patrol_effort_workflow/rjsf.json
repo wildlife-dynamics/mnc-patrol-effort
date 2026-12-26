@@ -76,6 +76,46 @@
       "required": [],
       "type": "object",
       "title": "Time Period for Charts"
+    },
+    "ranger_shifts": {
+      "additionalProperties": false,
+      "properties": {
+        "categories": {
+          "description": "Tick the patrol purposes to count. The table gets a column of shifts for each, plus the total.",
+          "items": {
+            "type": "string",
+            "enum": [
+              "Routine",
+              "Joint",
+              "Night",
+              "Total wildlife count",
+              "Cattle monitoring",
+              "Compensation verification",
+              "HWC response",
+              "Airstrip monitoring",
+              "Snare sweep",
+              "Medical assistance",
+              "Carbon",
+              "Field trip",
+              "Vehicle to service",
+              "Training",
+              "Other (Specify in notes)"
+            ]
+          },
+          "title": " ",
+          "type": "array",
+          "uniqueItems": true,
+          "default": [
+            "Night",
+            "Joint"
+          ]
+        }
+      },
+      "required": [
+        "categories"
+      ],
+      "type": "object",
+      "title": "Ranger Shifts by Patrol Purpose"
     }
   },
   "$defs": {
@@ -124,16 +164,15 @@
       "description": "The form's choice of period: Auto, which goes by the time range, or a fixed one.",
       "enum": [
         "Auto",
-        "Year",
-        "Quarter",
-        "Month",
-        "Week",
         "Day",
-        "Hour",
-        "Minute"
+        "Week",
+        "Month",
+        "Quarter",
+        "Year"
       ],
       "title": "TimeFrequencyChoice",
-      "type": "string"
+      "type": "string",
+      "default": "Auto"
     }
   },
   "uiSchema": {
@@ -154,7 +193,8 @@
       "workflow_details",
       "time_range",
       "er_client_name",
-      "time_frequency"
+      "time_frequency",
+      "ranger_shifts"
     ]
   },
   "additionalProperties": false

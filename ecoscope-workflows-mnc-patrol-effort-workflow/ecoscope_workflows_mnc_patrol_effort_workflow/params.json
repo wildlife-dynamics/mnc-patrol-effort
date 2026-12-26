@@ -76,6 +76,24 @@
       "required": [],
       "type": "object",
       "title": "Time Period for Charts"
+    },
+    "ranger_shifts": {
+      "additionalProperties": false,
+      "properties": {
+        "categories": {
+          "description": "Categories to count, one output column each, e.g. Night and Joint.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Categories",
+          "type": "array"
+        }
+      },
+      "required": [
+        "categories"
+      ],
+      "type": "object",
+      "title": "Ranger Shifts by Patrol Purpose"
     }
   },
   "$defs": {
@@ -154,7 +172,8 @@
       "workflow_details",
       "time_range",
       "er_client_name",
-      "time_frequency"
+      "time_frequency",
+      "ranger_shifts"
     ]
   },
   "additionalProperties": false
