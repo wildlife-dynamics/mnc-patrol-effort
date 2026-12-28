@@ -1,24 +1,84 @@
-all-grouper:
-  name: All Grouper
-  description: A demonstration of a workflow with no grouping.
+# Test cases for dev/pytest-cli.sh.
+#
+# mock: offline, no EarthRanger. The patrols, their legs, tracks and patrol info forms are made up
+# (dev/mock-io/, written by dev/fixtures/build_mock_fixtures.py, 1 October to 31 December 2026),
+# days in Nairobi time. They cover all three places Mara North keeps a patrol's details: the old
+# "Patrol Information" form (October), the "Patrol info" form (November) and the patrol itself
+# (December).
+# mock-utc: the same data with the time zone left empty (days in UTC), and Night shifts only.
+# CI runs the mock cases only (--mock-only). The map layers ship with ext-mnc, so the mock cases
+# need no download either.
+#
+# mnc-live: the real patrols, through an EarthRanger connection named "mnc". It reads Mara North
+# Conservancy's data, so it is for checks on your own machine only; it is never run in CI and its
+# outputs never go into the docs, thumbnail or previews.
+mock:
+  name: Mock data
+  description: >-
+    Offline run on made-up patrols and patrol info forms (dev/mock-io), October to December 2026.
+  mock_io: true
   params:
     workflow_details:
-      description: custom
-      name: custom
-    groupers:
-      groupers: []
+      name: MNC patrol effort, synthetic data
+      description: Made-up patrols, October to December 2026
+    time_range:
+      since: '2026-10-01T00:00:00+03:00'
+      until: '2026-12-31T23:59:59+03:00'
+      timezone:
+        label: Africa/Nairobi (UTC+03:00)
+        tzCode: Africa/Nairobi
+        name: (UTC+03:00) Nairobi
+        utc: +03:00
+    er_client_name:
+      data_source:
+        name: mock
+    ranger_shifts:
+      categories:
+        - Night
+        - Joint
+        - Cattle monitoring
+
+mock-utc:
+  name: Mock data, no time zone
+  description: >-
+    The same made-up patrols with the time zone left empty, as on a new form (days are counted in
+    UTC).
+  mock_io: true
+  params:
+    workflow_details:
+      name: MNC patrol effort, synthetic data (UTC days)
+      description: ''
+    time_range:
+      since: '2026-10-01T00:00:00Z'
+      until: '2026-12-31T23:59:59Z'
+    er_client_name:
+      data_source:
+        name: mock
+    ranger_shifts:
+      categories:
+        - Night
+
+mnc-live:
+  name: Mara North (live)
+  description: >-
+    Live run against Mara North Conservancy's EarthRanger site. Local checks only.
+  mock_io: false
+  params:
+    workflow_details:
+      name: MNC patrol effort
+      description: ''
+    time_range:
+      since: '2026-10-01T00:00:00+03:00'
+      until: '2026-12-24T23:59:59+03:00'
+      timezone:
+        label: Africa/Nairobi (UTC+03:00)
+        tzCode: Africa/Nairobi
+        name: (UTC+03:00) Nairobi
+        utc: +03:00
     er_client_name:
       data_source:
         name: mnc
-    configure_base_maps:
-      base_maps:
-        - url: >-
-            https://server.arcgisonline.com/arcgis/rest/services/Elevation/World_Hillshade/MapServer/tile/{z}/{y}/{x}
-          opacity: 1
-          max_zoom: 20
-    time_range:
-      since: '2025-10-30T21:00:00.000Z'
-      until: '2025-12-31T21:00:00.000Z'
-
-
-
+    ranger_shifts:
+      categories:
+        - Night
+        - Joint

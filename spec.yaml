@@ -1,42 +1,138 @@
 id: mnc_patrol_effort
+
+metadata:
+  name: MNC Patrol Effort
+  description: >-
+    Where and how much Mara North Conservancy's rangers patrol, from EarthRanger patrols: patrol
+    coverage on a 1 km grid, overall and for foot, vehicle and motorbike patrols; patrols,
+    distance and time per transport, purpose and ranger; each ranger's shifts by patrol purpose;
+    the share of each conservancy patrolled;
+    and the events recorded, on one dashboard, with every table, map and chart also offered as a
+    file to download. Reads each patrol's details from the Patrol Information form, the Patrol
+    info form or the patrol itself, so a report can span the changes between them.
+  maintainers:
+    - name: Tevin Temu
+      email: tevin@wildlifedynamics.com
+      role: owner
+  outputs:
+    - name: Patrol coverage maps
+      type: map
+      description: >-
+        The conservancies in 1 km cells coloured by the number of patrols that crossed each, for
+        all patrols and for foot, vehicle and motorbike patrols. Saved as HTML and PNG.
+      indicators:
+        - name: Patrol coverage
+    - name: Patrol effort by transport
+      type: table
+      description: >-
+        Patrols, distance (km) and time on patrol (h) per transport. Saved as
+        patrol_effort_by_transport.csv.
+      indicators:
+        - name: Patrol effort
+    - name: Patrols by purpose
+      type: table
+      description: >-
+        Patrols per purpose (Routine, Night, Cattle monitoring, ...). Saved as
+        patrols_by_purpose.csv.
+      indicators:
+        - name: Patrol effort
+    - name: Patrol effort by ranger
+      type: table
+      description: >-
+        Patrols, distance and time per ranger, each participant credited with the patrol's full
+        distance and time within the time range. Saved as patrol_effort_by_ranger.csv.
+      indicators:
+        - name: Patrol effort
+    - name: Ranger shifts by patrol purpose
+      type: table
+      description: >-
+        Per ranger, the distinct shifts (days or nights) on patrols of each purpose chosen on the
+        form, plus the total. Night patrols count when they start between 20:00 and 05:00 Nairobi
+        time. Saved as ranger_shifts.csv.
+      indicators:
+        - name: Patrol effort
+    - name: Patrol coverage by conservancy
+      type: table
+      description: >-
+        Each conservancy's area, the area of its 1 km cells that patrols crossed, and that as a
+        percentage. Saved as patrol_coverage_by_conservancy.csv.
+      indicators:
+        - name: Patrol coverage
+    - name: Events recorded
+      type: chart
+      description: >-
+        Events recorded per period (Auto by default, from the span of the events), leaving out
+        distance counts and airstrip operations, in the form's time zone. Saved as HTML and PNG,
+        with events per day and per type as CSV.
+      indicators:
+        - name: Patrol effort
+  license: BSD-3-Clause
+  repository: https://github.com/wildlife-dynamics/mnc-patrol-effort
+  documentation: https://wildlife-dynamics.github.io/mnc-patrol-effort/
+  readme: README.md
+  keywords: [patrol, patrol-effort, coverage, rangers, mara-north, earthranger]
+  thumbnail: resources/thumbnail.png
+  preview_images:
+    - resources/preview-foot.png
+    - resources/preview-tables.png
+
 requirements:
   - name: ecoscope-platform
-    version: ">=2.15.0, <2.16.0"
+    version: ==2.52.0
     channel: https://repo.prefix.dev/ecoscope-workflows/
 
   - name: ecoscope-workflows-ext-custom
-    version: "0.1.0rc14.*"
+    version: "0.4.2.*"
     channel: https://repo.prefix.dev/ecoscope-workflows-custom/
 
-  - name: ecoscope-workflows-ext-ste
-    version: "0.0.0rc1.*"
-    channel: https://repo.prefix.dev/ecoscope-workflows-custom/
-
-  - name: ecoscope-workflows-ext-wwf-virunga
-    version: "0.0.0rc9.*"
-    channel: https://repo.prefix.dev/ecoscope-workflows-custom/
-
-  - name: ecoscope-workflows-ext-big-life
-    version: "1.0.1.*"
-    channel: https://repo.prefix.dev/ecoscope-workflows-custom/
-
+  # The Mara North map layers ship with ext-mnc (load_mnc_file), with the patrol details task.
   - name: ecoscope-workflows-ext-mnc
-    version: "1.0.2.*"
+    version: "2.0.0.*"
     channel: https://repo.prefix.dev/ecoscope-workflows-custom/
- 
+
+  # ext-custom needs pydeck 0.9.2, which only conda-forge has; listing it here is what lets the
+  # solver take it from conda-forge.
   - name: pydeck
-    version: 0.9.2
+    version: ==0.9.2
     channel: conda-forge
 
-  - name: opentelemetry-sdk
-    version: ">=1.20.0,<2.0.0"
-    channel: conda-forge
+# The patrol purposes for the ranger shifts table, as ticks: Mara North's patrol_purpose choices in
+# EarthRanger, by the names EarthRanger shows ("HWC response"), the last one retired but still on
+# older forms. Add a new purpose here when Mara North adds one to the patrol form.
+rjsf-overrides:
+  # The events chart's periods, as in the other MNC reports: no Hour or Minute.
+  $defs:
+    TimeFrequencyChoice.enum: ["Auto", "Day", "Week", "Month", "Quarter", "Year"]
+    TimeFrequencyChoice.default: "Auto"
+  properties:
+    ranger_shifts.properties.categories.title: " "
+    ranger_shifts.properties.categories.description: "Tick the patrol purposes to count. The table gets a column of shifts for each, plus the total."
+    ranger_shifts.properties.categories.uniqueItems: true
+    ranger_shifts.properties.categories.default:
+      - Night
+      - Joint
+    ranger_shifts.properties.categories.items.enum:
+      - Routine
+      - Joint
+      - Night
+      - Total wildlife count
+      - Cattle monitoring
+      - Compensation verification
+      - HWC response
+      - Airstrip monitoring
+      - Snare sweep
+      - Medical assistance
+      - Carbon
+      - Field trip
+      - Vehicle to service
+      - Training
+      - Other (Specify in notes)
 
 task-instance-defaults:
   skipif:
-    conditions: 
-      - any_is_empty_df 
-      - any_dependency_skipped 
+    conditions:
+      - any_is_empty_df
+      - any_dependency_skipped
 
 workflow:
   - name: Workflow Details
@@ -46,137 +142,189 @@ workflow:
   - name: Time Range
     id: time_range
     task: set_time_range
-      
+    partial:
+      time_format: "%d %b %Y %H:%M:%S"
+
   - name: Set Groupers
     id: groupers
     task: set_groupers
-    partial: 
+    partial:
       groupers: []
 
   - name: Connect to EarthRanger
     id: er_client_name
     task: set_er_connection
 
-  - name: Configure base map layers
+  # Satellite imagery with place names on top, as on the livestock report.
+  - name: Base map layers
     id: configure_base_maps
-    task: set_base_maps_pydeck
+    task: set_base_maps
     partial:
       base_maps:
-        - url: >-
-            https://server.arcgisonline.com/arcgis/rest/services/Elevation/World_Hillshade/MapServer/tile/{z}/{y}/{x}
-          opacity: 0.80
+        - url: https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}
+          opacity: 1
+          max_zoom: 20
+        - url: https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}
+          opacity: 1
           max_zoom: 20
 
-        - url: https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places_Alternate/MapServer/tile/{z}/{y}/{x}
-          opacity: 0.35
-          max_zoom: 20
+  # 1. --- Map layers ---
+  # The conservancies around Mara North and the parcels across the river ship with ext-mnc, so a
+  # run needs no download.
+  - name: Mara North conservancies file
+    id: conservancies_file
+    task: load_mnc_file
+    partial:
+      filename: mnc_conservancy.gpkg
 
-  - name: Download MNC community conservancy boundaries
-    id: persist_mnc_gpkg
-    task: ecoscope_workflows_ext_ste.tasks.io.fetch_and_persist_file
+  - name: Mara North parcels file
+    id: parcels_file
+    task: load_mnc_file
     partial:
-      url: https://www.dropbox.com/scl/fi/14rcy4lkwp7xgewj3xf7k/mnc_conservancy.gpkg?rlkey=mtqo7ivxrnvjonm2z1zez6h6f&st=gtdi4vv0&dl=0
-      output_path: ${{ env.ECOSCOPE_WORKFLOWS_RESULTS }}
-      overwrite_existing: false
-      retries: 3
-      unzip: false
-  
-  - name: Download MNC Parcels gpkg
-    id: download_mnc_parcels
-    task: ecoscope_workflows_ext_ste.tasks.io.fetch_and_persist_file
-    partial:
-      url: https://www.dropbox.com/scl/fi/33rdzy896rh91gtkfs2j3/mnc_across_the_river_parcels.gpkg?rlkey=xima1v0rozc0h9h78esfogx6q&st=o3gkk5p1&dl=0
-      output_path: ${{ env.ECOSCOPE_WORKFLOWS_RESULTS }}
-      overwrite_existing: false
-      retries: 3
-      unzip: false
-  
-  - name : Load community conservancy boundaries
-    id: load_comm_shp
+      filename: mnc_across_the_river_parcels.gpkg
+
+  - name: Load conservancies
+    id: load_conservancies
     task: load_df
     partial:
-      file_path: ${{ workflow.persist_mnc_gpkg.return }}
+      file_path: ${{ workflow.conservancies_file.return }}
       layer: null
       deserialize_json: false
 
-  - name: Fix invalid geometries in community boundaries
-    id: fix_comm_geom
-    task: ecoscope_workflows_ext_mnc.tasks.transformation.fix_invalid_geometries
+  # Two of the shapes are self-intersecting; repaired so the map draws them.
+  - name: Repair conservancy shapes
+    id: fix_conservancies
+    task: fix_invalid_geometries
     partial:
-      gdf: ${{ workflow.load_comm_shp.return }}
+      gdf: ${{ workflow.load_conservancies.return }}
+      keep_geometry_type: true
 
-  - name: Filter conservancy boundary only
+  # The nine conservancies around Mara North: the patrol grid covers them, and the coverage table
+  # has a row for each.
+  - name: Conservancy boundaries
     id: filter_conservancy_boundary
     task: filter_df
     partial:
-      df: ${{ workflow.fix_comm_geom.return }}
+      df: ${{ workflow.fix_conservancies.return }}
       column_name: grazing_zone
       op: equal
       value: Conservancy
+      values: null
       reset_index: true
 
-  - name: Filter to Mara North Conservancy
+  # Hovering a boundary shows the conservancy's name only.
+  - name: Name the conservancy column
+    id: name_conservancy_boundary
+    task: map_columns
+    partial:
+      df: ${{ workflow.filter_conservancy_boundary.return }}
+      drop_columns: []
+      retain_columns: []
+      rename_columns:
+        name: Conservancy
+      raise_if_not_found: false
+      duplicate_strategy: suffix
+
+  - name: Mara North Conservancy
     id: filter_mara_north
     task: filter_df
     partial:
-      df: ${{ workflow.fix_comm_geom.return }}
+      df: ${{ workflow.fix_conservancies.return }}
       column_name: name
       op: equal
       value: Mara North Conservancy
+      values: null
       reset_index: true
 
-  - name: Load MNC parcels
-    id: load_mnc_parcels
+  - name: Load parcels
+    id: load_parcels
     task: load_df
     partial:
-      file_path: ${{ workflow.download_mnc_parcels.return }}
+      file_path: ${{ workflow.parcels_file.return }}
       layer: null
       deserialize_json: false
 
-  - name: Create conservancy boundary layer
-    id: create_conservancy_layer
-    task: ecoscope_workflows_ext_custom.tasks.results.create_geojson_layer
+  # Hovering a parcel shows its name and lease code only.
+  - name: Name the parcel columns
+    id: name_parcels
+    task: map_columns
     partial:
-      geodataframe: ${{ workflow.filter_conservancy_boundary.return }}
+      df: ${{ workflow.load_parcels.return }}
+      drop_columns: []
+      retain_columns: []
+      rename_columns:
+        NAME: Parcel
+        LEASE CODE: Lease Code
+      raise_if_not_found: false
+      duplicate_strategy: suffix
+
+  - name: Conservancy boundary layer
+    id: create_conservancy_layer
+    task: create_geojson_layer
+    partial:
+      geodataframe: ${{ workflow.name_conservancy_boundary.return }}
       data_url: null
       layer_style:
         filled: false
         stroked: true
-        get_line_color: [169, 169, 169, 255]
-        get_line_width: 1.75
+        get_line_color: [255, 255, 255, 230]
+        get_line_width: 2
+        line_width_units: pixels
       legend:
-        title: ""
+        title: Map layers
         values:
-          - label: Conservancy Boundary
-            color: "#a9a9a9"
-        sort: null
-        label_suffix: null
+          - label: Conservancy boundary
+            color: "#ffffff"
+      zoom: false
+      tooltip_columns:
+        - Conservancy
 
-  - name: Create parcels layer
+  - name: Parcels layer
     id: create_parcels_layer
-    task: ecoscope_workflows_ext_custom.tasks.results.create_geojson_layer
+    task: create_geojson_layer
     partial:
-      geodataframe: ${{ workflow.load_mnc_parcels.return }}
+      geodataframe: ${{ workflow.name_parcels.return }}
       data_url: null
       layer_style:
         filled: true
         stroked: true
-        get_fill_color: [189, 183, 107, 60]
-        get_line_color: [189, 183, 107, 255]
+        get_fill_color: [240, 228, 140, 70]
+        get_line_color: [240, 228, 140, 255]
         get_line_width: 1.5
+        line_width_units: pixels
       legend:
-        title: "Map Layers"
+        title: Map layers
         values:
-          - label: Parcels
-            color: "#bdb76b"
-        sort: null
-        label_suffix: null
+          - label: Parcels across the river
+            color: "#f0e48c"
+      zoom: false
+      tooltip_columns:
+        - Parcel
+        - Lease Code
 
-  # Total events recorded and patrol efforts
-  - name: Retrieve all events 
+  # Every map opens on Mara North Conservancy, with its neighbours around it.
+  - name: Area around Mara North
+    id: zoom_to_envelope
+    task: envelope_gdf
+    partial:
+      gdf: ${{ workflow.filter_mara_north.return }}
+      expansion_factor: 1.5
+
+  - name: Map view
+    id: gdf_image_extent
+    task: view_state_from_gdf_pydeck
+    partial:
+      gdf: ${{ workflow.zoom_to_envelope.return }}
+      pitch: 0
+      bearing: 0
+      max_zoom: 15
+
+  # 2. --- Events ---
+  # Every event type in one request. The patrol info forms are inactive event types, which core
+  # can't look up by name, so they are only returned when no type is named.
+  - name: Get events
     id: get_events_data
     task: get_events
-
     partial:
       client: ${{ workflow.er_client_name.return }}
       time_range: ${{ workflow.time_range.return }}
@@ -192,1373 +340,1885 @@ workflow:
         - event_details
         - patrols
       event_types: []
-      raise_on_empty: true
+      raise_on_empty: false
       include_details: true
       include_updates: false
       include_related_events: false
-      include_null_geometry: false
+      include_null_geometry: true
       include_display_values: false
-      force_point_geometry: true 
+      force_point_geometry: true
+      # Every state: new, active and resolved events all count.
+      event_states: null
 
-  # Extract date
-  - name: Extract date from events data
-    id: extract_event_date
-    task: extract_column_as_type
+  # The chart and CSVs name event types as EarthRanger shows them ("Elephant Sighting"), not by
+  # their codes. A type two categories share gets its category in front.
+  - name: Event type names
+    id: event_type_names
+    task: get_event_type_display_names_from_events
     partial:
+      client: ${{ workflow.er_client_name.return }}
+      events_gdf: ${{ workflow.get_events_data.return }}
+      append_category_names: duplicates
+
+  # Auto and the date labels go by the span the events cover, not the whole time range.
+  - name: Time span of the events
+    id: events_time_range
+    task: time_range_from_data
+    partial:
+      time_range: ${{ workflow.time_range.return }}
       df: ${{ workflow.get_events_data.return }}
-      column_name: time
-      output_type: date
-      output_column_name: date
+      time_col: time
 
-  - name: Add temporal index on events
-    id: events_temporal
-    task: add_temporal_index
+  # Auto (the default) picks the period from that span: up to 2 months by day, up to 6 months
+  # by week, up to 5 years by month, longer by year.
+  - name: Time Period for Charts
+    id: time_frequency
+    task: resolve_time_frequency
     partial:
-      df: ${{ workflow.extract_event_date.return }}
-      time_col: date
-      groupers: ${{ workflow.groupers.return }}
-      cast_to_datetime: true
-      format: mixed
+      time_range: ${{ workflow.events_time_range.return }}
 
-  - name: Exclude specific events types from total events
+  # A date label every period would crowd the x axis on a long report: at most 16 labels.
+  - name: Date labels on the charts
+    id: tick_frequency
+    task: resolve_tick_frequency
+    partial:
+      time_range: ${{ workflow.events_time_range.return }}
+      time_frequency: ${{ workflow.time_frequency.return }}
+      max_ticks: 16
+
+  # Days are counted in the time zone chosen on the form, not in UTC.
+  - name: Local time zone
+    id: local_timezone
+    task: get_timezone_from_time_range
+    skipif:
+      conditions:
+        - never
+    partial:
+      time_range: ${{ workflow.time_range.return }}
+
+  - name: Convert event times to the local time zone
+    id: local_event_time
+    task: convert_values_to_timezone
+    partial:
+      df: ${{ workflow.event_type_names.return }}
+      timezone: ${{ workflow.local_timezone.return }}
+      columns:
+        - time
+
+  # Adds time_date, the local calendar day of each event.
+  - name: Extract local date
+    id: extract_event_date
+    task: decompose_datetime
+    partial:
+      df: ${{ workflow.local_event_time.return }}
+      datetime_column: time
+      components:
+        - date
+      remove_source: false
+      column_prefix: null
+
+  # Distance-count records and airstrip operations are logged in bulk and would swamp the count.
+  - name: Leave out distance-count and airstrip events
     id: filter_events
     task: exclude_row_values
-    partial:  
-      df: ${{ workflow.events_temporal.return }}
-      column: event_type 
+    partial:
+      df: ${{ workflow.extract_event_date.return }}
+      column: event_type
       values:
         - distancecountwildlife_rep
         - distancecountpatrol_rep
         - airstrip_operations
 
-  - name: Calculate total events
-    id: total_events_recorded
+  - name: Keep event columns
+    id: map_events
+    task: map_columns
+    partial:
+      df: ${{ workflow.filter_events.return }}
+      drop_columns: []
+      retain_columns:
+        - id
+        - time_date
+        - event_type_display
+      rename_columns:
+        time_date: Date
+        event_type_display: Event Type
+      raise_if_not_found: false
+      duplicate_strategy: suffix
+
+  - name: Events per day
+    id: events_per_day
     task: summarize_df
     partial:
+      df: ${{ workflow.map_events.return }}
       groupby_cols:
-        - date
+        - Date
       summary_params:
-        - display_name: no_of_events
+        - display_name: Events
           aggregator: nunique
           column: id
+          decimal_places: 0
       reset_index: true
-      df: ${{ workflow.filter_events.return }}
-  
-  - name: Persist total events df 
-    id: persist_tevents_df
-    task: persist_df 
+
+  - name: Use the date as the events CSV's first column
+    id: events_per_day_csv
+    task: set_index_column
+    partial:
+      df: ${{ workflow.events_per_day.return }}
+      column: Date
+
+  - name: Save events per day (CSV)
+    id: persist_events_per_day
+    task: persist_df
     partial:
       root_path: ${{ env.ECOSCOPE_WORKFLOWS_RESULTS }}
       filetype: csv
-      df: ${{ workflow.total_events_recorded.return }}
-      filename: total_events_recorded_by_date
+      df: ${{ workflow.events_per_day_csv.return }}
+      filename: events_per_day
+      columns: null
+      sanitize: false
 
-  - name: Calculate total events recorded by event type
-    id: total_events_type_recorded
+  - name: Events per day and type
+    id: events_per_day_by_type
     task: summarize_df
     partial:
+      df: ${{ workflow.map_events.return }}
       groupby_cols:
-        - date
-        - event_type
+        - Date
+        - Event Type
       summary_params:
-        - display_name: no_of_events
+        - display_name: Events
           aggregator: nunique
           column: id
+          decimal_places: 0
       reset_index: true
-      df: ${{ workflow.filter_events.return }}
 
-  - name: Persist total events by event type df
-    id: persist_summary_event_type
-    task: persist_df 
+  - name: Use the date as the events by type CSV's first column
+    id: events_by_type_csv
+    task: set_index_column
+    partial:
+      df: ${{ workflow.events_per_day_by_type.return }}
+      column: Date
+
+  - name: Save events per day and type (CSV)
+    id: persist_events_by_type
+    task: persist_df
     partial:
       root_path: ${{ env.ECOSCOPE_WORKFLOWS_RESULTS }}
       filetype: csv
-      df: ${{ workflow.total_events_type_recorded.return }}
-      filename: total_events_recorded_by_type
+      df: ${{ workflow.events_by_type_csv.return }}
+      filename: events_per_day_by_type
+      columns: null
+      sanitize: false
 
-  - name: Draw total events line chart 
-    id: draw_events_chart 
-    task: ecoscope.platform.tasks.results.draw_line_chart
+  - name: Draw events recorded chart
+    id: draw_events_chart
+    task: draw_time_series_line_chart
     partial:
-      smoothing: null
-      dataframe: ${{ workflow.total_events_recorded.return }}
-      x_column: date 
-      y_column: no_of_events
-      category_column: null
-      line_kwargs:
-        shape: "linear"
-        color: "lightsteelblue"
-      layout_kwargs:
-        title: null
-        title_x: 0.01
-        title_y:  0.95
+      dataframe: ${{ workflow.events_per_day.return }}
+      x_axis: Date
+      y_axis: Events
+      agg_function: sum
+      time_frequency: ${{ workflow.time_frequency.return }}
+      tick_frequency: ${{ workflow.tick_frequency.return }}
+      group_column: null
+      group_order: null
+      fill: false
+      ascending: true
+      color_column: null
+      plot_style: null
+      line_style:
+        shape: linear
+        width: 1.5
+        color: "#2b6a99"
+      layout_style:
+        font_size: 12
+        font_color: "#1f2933"
+        plot_bgcolor: "#f4f6f3"
         showlegend: false
-        fontsize: 10
-        fontcolor: "#222222"
-        plot_bgcolor: "#f5f5f5"
+        hovermode: x unified
         xaxis:
-          title: "Date"
-          tickformat: "%Y-%m-%d"
-          tickangle: -45
-          rangemode: auto
+          title: Date
         yaxis:
-          title: "Number of events"
-          tickformat: ".1f"
-        hovermode: "x unified"
+          title: Events
+      output_type: html
 
-  - name: Persist Total events chart as text
-    id: persist_total_events
+  - name: Save events recorded chart (HTML)
+    id: persist_events_chart
     task: persist_text
     partial:
-      root_path:  ${{ env.ECOSCOPE_WORKFLOWS_RESULTS }}
+      root_path: ${{ env.ECOSCOPE_WORKFLOWS_RESULTS }}
       text: ${{ workflow.draw_events_chart.return }}
-      filename: total_events_recorded.html # -- convert this to .png
+      filename: events_recorded_chart.html
 
-  - name: Convert total events chart to png
+  - name: Create events recorded chart widget
+    id: events_chart_widget
+    task: create_plot_widget_single_view
+    skipif:
+      conditions:
+        - never
+    partial:
+      title: "Events Recorded"
+      data: ${{ workflow.persist_events_chart.return }}
+
+  - name: Save events recorded chart (PNG)
     id: convert_events_chart_png
     task: html_to_png
     partial:
       output_dir: ${{ env.ECOSCOPE_WORKFLOWS_RESULTS }}
-      html_path: ${{ workflow.persist_total_events.return }}
+      html_path: ${{ workflow.persist_events_chart.return }}
       config:
         width: 1280
         height: 720
         full_page: false
         device_scale_factor: 2.0
-        wait_for_timeout: 10
+        wait_for_timeout: 1
         timeout: 0
-        max_concurrent_pages: 5
+        max_concurrent_pages: 1
 
-  - name: Create total events chart widget
-    id: events_chart_widget
-    task: create_plot_widget_single_view
+  # 3. --- Patrol details ---
+  # Each patrol's transport type, purpose and participants. Mara North has kept them in three
+  # places: the "Patrol Information" form, the "Patrol info" form that replaced it, and since
+  # December 2026 the patrol itself. The patrol's own details come first; a field missing there
+  # comes from the patrol's earliest form; participants come from all of them.
+  - name: Get finished patrols
+    id: get_patrols_data
+    task: get_patrols
     partial:
-      title: "Total Events Recorded"
-      data: ${{ workflow.persist_total_events.return }}
-
-  # Patrol Information
-  - title: Map Zoom & Extent
-    type: task-group
-    description: Calculate the geographic extent of the movement tracks and determine an appropriate zoom level and center point for the map. This ensures that all tracks are visible and well-framed when the map is rendered.
-    tasks:
-      - name: null
-        id: zoom_to_envelope
-        task: ecoscope_workflows_ext_ste.tasks.spatial_operations.envelope_gdf
-        partial:
-          gdf: ${{ workflow.filter_mara_north.return }}
-
-      - name: Zoom view to gdf extent
-        id: gdf_image_extent
-        task: ecoscope_workflows_ext_ste.tasks.spatial_operations.compute_view_state_from_gdf
-        partial:
-          pitch: 0
-          bearing: 0
-          max_zoom: 15
-          gdf: ${{ workflow.zoom_to_envelope.return }}
-
-  - name : Filter events and get patrol information 
-    id: filter_patrol_info_events
-    task: filter_df
-    partial:
-      column_name: event_type
-      op: equal
-      value: patrol_info
-      df: ${{ workflow.events_temporal.return }}
-      reset_index: false
-
-  - name: Process patrol event details 
-    id: process_patrol_events
-    task: process_events_details 
-    partial: 
-      df: ${{ workflow.filter_patrol_info_events.return }}
       client: ${{ workflow.er_client_name.return }}
-      map_to_titles: true 
-      ordered: true
+      time_range: ${{ workflow.time_range.return }}
+      patrol_types: []
+      status:
+        - done
+      raise_on_empty: false
+      # A patrol that starts before the time range or ends after it is included; only its track
+      # inside the time range counts (see "Patrol tracks within their legs").
+      patrols_overlap_daterange: true
+      sub_page_size: null
 
-  - name: Normalize patrol events
-    id: normalize_patrols
-    task: normalize_json_column
+  - name: Patrol legs
+    id: get_patrol_legs
+    task: get_patrol_segments_from_patrols_df
     partial:
-      column: event_details
-      df: ${{ workflow.process_patrol_events.return }}
-      skip_if_not_exists: true 
-      sort_columns: true 
+      patrols_df: ${{ workflow.get_patrols_data.return }}
+      time_range: ${{ workflow.time_range.return }}
+      truncate_to_time_range: false
+      raise_on_empty: false
 
-  - name: Drop patrol column prefix
-    id: drop_patrol_prefix 
-    task: drop_column_prefix 
-    partial: 
-      df: ${{ workflow.normalize_patrols.return }}
-      prefix: event_details__
-      duplicate_strategy: "keep_original"
+  # The record and both forms store codes (cattle_monitoring, jane_doe) from these choice lists;
+  # the details below are shown with the names EarthRanger gives them.
+  - name: Names for the stored codes
+    id: choice_names
+    task: get_choice_names
+    partial:
+      client: ${{ workflow.er_client_name.return }}
+      choice_fields:
+        - patrol_transport
+        - patrol_purpose
+        - Employee_list
 
-  - name: Persist events 
-    id: persist_events 
-    task: persist_df 
-    partial: 
-      root_path: ${{ env.ECOSCOPE_WORKFLOWS_RESULTS }}
-      filetype: csv
-      filename: patrol_events
-      df: ${{ workflow.drop_patrol_prefix.return }}
+  # Runs when there are patrols even if no events came back (newer patrols carry their details).
+  - name: Patrol details from the patrol and its forms
+    id: patrol_details
+    task: get_patrol_details
+    skipif:
+      conditions:
+        - any_dependency_skipped
+    partial:
+      patrol_legs: ${{ workflow.get_patrol_legs.return }}
+      events: ${{ workflow.get_events_data.return }}
+      form_event_types:
+        - patrol_info
+        - patrol_information
+      # A code no choice list names (a retired choice missing from the list) is made readable.
+      readable_codes: true
+      choice_names: ${{ workflow.choice_names.return }}
+      choice_fields:
+        transport_type: patrol_transport
+        patrol_purpose: patrol_purpose
+        participants: Employee_list
 
-  - name: Rename patrol information columns 
-    id: rename_patrol_info
+  - name: Transport type not recorded
+    id: patrol_details_filled
+    task: fill_na
+    partial:
+      df: ${{ workflow.patrol_details.return }}
+      value: Not recorded
+      columns:
+        - transport_type
+        - patrol_purpose
+
+  - name: Keep patrol detail columns
+    id: patrol_detail_columns
     task: map_columns
     partial:
-      raise_if_not_found: true
-      drop_columns: [
-        # "time",
-        # "event_type",
-        # "event_category",
-        # "reported_by",
-        # "serial_number",
-      ]
-      retain_columns: []
-      rename_columns: {
-        "patrols":"patrol_id",
-        "Participants":"participants",
-        "Patrol Purpose":"patrol_purpose",
-        "Transport Type":"transport_type"
-      }
+      df: ${{ workflow.patrol_details_filled.return }}
+      drop_columns: []
+      retain_columns:
+        - patrol_id
+        - transport_type
+        - patrol_purpose
+      rename_columns: {}
+      raise_if_not_found: false
+      duplicate_strategy: suffix
 
-      df: ${{ workflow.drop_patrol_prefix.return }}
+  # Only patrols with details count: transport type, purpose and crew are known for every one.
+  - name: Patrols with details
+    id: patrols_with_details
+    task: ecoscope.platform.tasks.transformation.merge_two_dataframes
+    partial:
+      left: ${{ workflow.get_patrols_data.return }}
+      right: ${{ workflow.patrol_detail_columns.return }}
+      how: inner
+      on: null
+      left_on: id
+      right_on: patrol_id
+      left_index: false
+      right_index: false
+      fillna_value: null
 
-  - name: Patrol information Summary
-    id: patrol_info_summary
+  # 4. --- Patrols by purpose ---
+  - name: Patrols by purpose
+    id: patrols_by_purpose
     task: summarize_df
     partial:
+      df: ${{ workflow.patrols_with_details.return }}
       groupby_cols:
         - patrol_purpose
       summary_params:
-        - display_name: number_of_patrols
-          aggregator: nunique 
-          column: id 
-          original_unit: null 
-          new_unit: null 
+        - display_name: Patrols
+          aggregator: nunique
+          column: id
           decimal_places: 0
       reset_index: true
-      df: ${{ workflow.rename_patrol_info.return }}
 
-  - name: Persist patrol summary table 
-    id: persist_patrol_df
-    task: persist_df 
+  - name: Name the purpose column
+    id: rename_patrols_by_purpose
+    task: map_columns
+    partial:
+      df: ${{ workflow.patrols_by_purpose.return }}
+      drop_columns: []
+      retain_columns: []
+      rename_columns:
+        patrol_purpose: Patrol Purpose
+      raise_if_not_found: false
+      duplicate_strategy: suffix
+
+  - name: Purposes in alphabetical order
+    id: sort_patrols_by_purpose
+    task: sort_values
+    partial:
+      df: ${{ workflow.rename_patrols_by_purpose.return }}
+      column_name: Patrol Purpose
+      ascending: true
+      na_position: last
+
+  - name: Use the purpose as the purpose CSV's first column
+    id: patrols_by_purpose_csv
+    task: set_index_column
+    partial:
+      df: ${{ workflow.sort_patrols_by_purpose.return }}
+      column: Patrol Purpose
+
+  - name: Save patrols by purpose (CSV)
+    id: persist_patrols_by_purpose
+    task: persist_df
     partial:
       root_path: ${{ env.ECOSCOPE_WORKFLOWS_RESULTS }}
       filetype: csv
-      filename: patrol_purpose_summary
-      df: ${{ workflow.patrol_info_summary.return }}
+      df: ${{ workflow.patrols_by_purpose_csv.return }}
+      filename: patrols_by_purpose
+      columns: null
+      sanitize: false
 
-  - name: Rename patrol summary columns for display
-    id: rename_patrol_summary_display
-    task: map_columns
-    partial:
-      raise_if_not_found: true
-      drop_columns: []
-      retain_columns: []
-      rename_columns: {
-        "patrol_purpose":"Patrol Purpose",
-        "number_of_patrols":"Number of Patrols"
-      }
-      df: ${{ workflow.patrol_info_summary.return }}
-
-  - name: Draw patrol purpose summary table
-    id: patrol_summary_table_html
+  - name: Draw patrols by purpose table
+    id: patrols_by_purpose_table_html
     task: draw_table
     partial:
-      dataframe: ${{ workflow.rename_patrol_summary_display.return }}
+      dataframe: ${{ workflow.sort_patrols_by_purpose.return }}
       columns: null
-      table_config: {enable_sorting: true, enable_filtering: true, enable_download: false, hide_header: false}
-      widget_id: "Patrol Purpose Summary"
+      table_config:
+        enable_sorting: true
+        enable_filtering: true
+        enable_download: true
+        hide_header: false
 
-  - name: Save patrol purpose summary table (HTML)
-    id: patrol_summary_table_url
+  - name: Save patrols by purpose table (HTML)
+    id: patrols_by_purpose_table_url
     task: persist_text
     partial:
       root_path: ${{ env.ECOSCOPE_WORKFLOWS_RESULTS }}
-      text: ${{ workflow.patrol_summary_table_html.return }}
-      filename: patrol_purpose_summary_table.html
+      text: ${{ workflow.patrols_by_purpose_table_html.return }}
+      filename: patrols_by_purpose.html
 
-  - name: Create patrol purpose summary table widget
-    id: patrol_summary_table_widget
+  - name: Create patrols by purpose table widget
+    id: patrols_by_purpose_widget
     task: create_table_widget_single_view
+    skipif:
+      conditions:
+        - never
     partial:
-      title: "Patrol Purpose Summary"
-      data: ${{ workflow.patrol_summary_table_url.return }}
+      title: "Patrols by Purpose"
+      data: ${{ workflow.patrols_by_purpose_table_url.return }}
 
-  # patrol observations
-  - name: Filter null values from patrol id 
-    id: filter_null_patrols
-    task: filter_notna 
-    partial: 
-      df: ${{ workflow.rename_patrol_info.return }}
-      column_names: ["patrol_id"]
-
-  - name: Fill missing values in transport_type column 
-    id: fill_transport_type 
-    task: fill_missing_values 
-    partial: 
-      df: ${{ workflow.filter_null_patrols.return }}
-      value: "Undefined"
-      subset: ["transport_type"]
-
-  - name: Explode patrol id values  
-    id: explode_patrol_id 
-    task: explode 
-    partial: 
-      df: ${{ workflow.fill_transport_type.return }}
-      column_name: "patrol_id"
-      ignore_index: true 
-
-  - name: Get patrol values from events 
-    id: get_patrol_event_values 
-    task: get_patrol_values 
-    partial: 
-      events_df: ${{ workflow.explode_patrol_id.return }}
-      patrols_column: patrol_id
+  # 5. --- Patrol tracks ---
+  - name: Get patrol observations
+    id: get_patrol_obs
+    task: get_patrol_observations_from_patrols_df
+    partial:
       client: ${{ workflow.er_client_name.return }}
-      max_workers: 10
-  
-  - name: Get patrol observations 
-    id: get_patrol_obs 
-    task: get_patrol_observations_from_patrols_df 
-    partial: 
-      client: ${{ workflow.er_client_name.return }}
-      patrols_df: ${{ workflow.get_patrol_event_values.return }}
-      include_patrol_details: true 
-      raise_on_empty: true 
-      sub_page_size: 100 
+      patrols_df: ${{ workflow.patrols_with_details.return }}
+      include_patrol_details: true
+      raise_on_empty: false
+      sub_page_size: 100
 
-  - name: Join patrols df 
-    id: join_patrol_df 
-    task: map_columns
-    partial: 
-      df: ${{ workflow.explode_patrol_id.return }}
-      drop_columns: []
-      retain_columns: [
-        "id",
-        "patrol_id",
-        "participants",
-        "patrol_purpose",
-        "transport_type"
-        ]
-      rename_columns: {}
-      raise_if_not_found: false
-
-  - name: Merge patrol events and patrol observations
-    id: merge_patrol_df_obs 
-    task: merge_two_dataframes 
-    partial: 
+  - name: Add patrol details to the observations
+    id: obs_with_details
+    task: ecoscope.platform.tasks.transformation.merge_two_dataframes
+    partial:
       left: ${{ workflow.get_patrol_obs.return }}
-      right: ${{ workflow.join_patrol_df.return }}
-      on: "patrol_id"
+      right: ${{ workflow.patrol_detail_columns.return }}
+      how: inner
+      on: patrol_id
       left_on: null
       right_on: null
       left_index: false
       right_index: false
-      fillna_value:  null
-      how: inner
+      fillna_value: null
 
-  - name: Explode participants columns on observation   
-    id: explode_participants 
-    task: explode 
-    partial: 
-      df: ${{ workflow.merge_patrol_df_obs.return }}
-      ignore_index: true 
-      column_name: "participants"
-
-  - name: Transform observations to relocations
+  - name: Observations to relocations
     id: obs_relocs
     task: process_relocations
     partial:
-      observations: ${{ workflow.explode_participants.return }}
-      relocs_columns: [
-        "extra__id",
-        "extra__created_at",
-        "extra__subject_id",
-        "geometry",
-        "groupby_col",
-        "fixtime",
-        "junk_status",
-        "patrol_id",
-        "patrol_title",
-        "patrol_serial_number",
-        "patrol_start_time",
-        "patrol_end_time",
-        "patrol_type",
-        "patrol_status",
-        "patrol_subject",
-        "patrol_type__value",
-        "participants",
-        "patrol_purpose",
-        "transport_type"
-        ]
+      observations: ${{ workflow.obs_with_details.return }}
+      relocs_columns:
+        - extra__id
+        - extra__created_at
+        - extra__subject_id
+        - geometry
+        - groupby_col
+        - fixtime
+        - junk_status
+        - patrol_id
+        - patrol_segment_id
+        - patrol_serial_number
+        - patrol_start_time
+        - patrol_end_time
+        - patrol_type__value
+        - patrol_subject
+        - transport_type
+        - patrol_purpose
       filter_point_coords:
-        - x: 180.000000
-          y: 90.000000
-        - x: 0.000000
-          y: 0.000000
-        - x: 1.000000
-          y: 1.000000
+        - x: 180.0
+          y: 90.0
+        - x: 0.0
+          y: 0.0
+        - x: 1.0
+          y: 1.0
 
-  - name: Persist patrol relocations as geoparquet
-    id: persist_relocs
-    task: persist_df 
-    partial:
-      root_path: ${{ env.ECOSCOPE_WORKFLOWS_RESULTS }}
-      filetype: geoparquet 
-      filename: patrol_relocations
-      df: ${{ workflow.obs_relocs.return }}
-
-
-  - name: Filter foot patrol observations 
-    id: filter_foot_patrols
-    task: filter_df
-    partial:
-      column_name: transport_type
-      op: equal
-      value: Foot
-      df:  ${{ workflow.obs_relocs.return }}
-      reset_index: true
-
-  - name: Filter vehicle patrol observations 
-    id: filter_vehicle_patrols
-    task: filter_df
-    partial:
-      column_name: transport_type
-      op: equal
-      value: Vehicle
-      df:  ${{ workflow.obs_relocs.return }}
-      reset_index: false
-
-  - name: Filter motorbike patrol observations 
-    id: filter_motor_patrols
-    task: filter_df
-    partial:
-      column_name: transport_type
-      op: equal
-      value: Motorbike
-      df:  ${{ workflow.obs_relocs.return }}
-      reset_index: false
-
-
-  - name: Convert vehicle relocations to trajectories
-    id: vehicle_trajs
+  # Segments outside these limits are left out: GPS jumps, and gaps where the tracker was off.
+  # Foot 0.5 to 9 km/h and up to 4 hours; vehicle and motorbike 10 to 100 km/h and up to 5
+  # hours; a patrol whose transport wasn't recorded 0.5 to 100 km/h.
+  - name: Relocations to patrol tracks
+    id: patrol_trajs
     task: relocations_to_trajectory
     partial:
-      relocations: ${{ workflow.filter_vehicle_patrols.return }}
-      trajectory_segment_filter:
-        min_length_meters: 0.35
-        max_length_meters: 5000.0
-        max_time_secs: 18000.0
-        min_time_secs: 1.0
-        max_speed_kmhr: 100.0
-        min_speed_kmhr: 10.0
-      
-  - name: Convert motorbike relocations to trajectories
-    id: motor_trajs
-    task: relocations_to_trajectory
-    partial:
-      relocations: ${{ workflow.filter_motor_patrols.return }}
-      trajectory_segment_filter:
-        min_length_meters: 0.35
-        max_length_meters: 5000.0
-        max_time_secs: 18000.0
-        min_time_secs: 1.0
-        max_speed_kmhr: 100.0
-        min_speed_kmhr: 10.0
-
-  - name: Convert foot relocations to trajectories
-    id: foot_trajs
-    task: relocations_to_trajectory
-    partial:
-      relocations: ${{ workflow.filter_foot_patrols.return }}
+      relocations: ${{ workflow.obs_relocs.return }}
       trajectory_segment_filter:
         min_length_meters: 0.001
         max_length_meters: 5000.0
-        max_time_secs: 14400.0
         min_time_secs: 1.0
-        max_speed_kmhr: 9.0
+        max_time_secs: 18000.0
         min_speed_kmhr: 0.5
+        max_speed_kmhr: 100.0
+      trajectory_segment_filter_overrides:
+        - key: Foot
+          filter:
+            min_length_meters: 0.001
+            max_length_meters: 5000.0
+            min_time_secs: 1.0
+            max_time_secs: 14400.0
+            min_speed_kmhr: 0.5
+            max_speed_kmhr: 9.0
+        - key: Vehicle
+          filter:
+            min_length_meters: 0.35
+            max_length_meters: 5000.0
+            min_time_secs: 1.0
+            max_time_secs: 18000.0
+            min_speed_kmhr: 10.0
+            max_speed_kmhr: 100.0
+        - key: Motorbike
+          filter:
+            min_length_meters: 0.35
+            max_length_meters: 5000.0
+            min_time_secs: 1.0
+            max_time_secs: 18000.0
+            min_speed_kmhr: 10.0
+            max_speed_kmhr: 100.0
+      trajectory_segment_filter_override_column: transport_type
 
-  - name: Add temporal index to foot trajs
-    id: temporal_foot_traj
-    task: add_temporal_index
-    partial:
-      df: ${{ workflow.foot_trajs.return }}
-      time_col: segment_start
-      groupers: ${{ workflow.groupers.return }}
-      cast_to_datetime: true
-      format: mixed
-
-  - name: Add temporal index to vehicle trajs
-    id: temporal_vehicle_traj
-    task: add_temporal_index
-    partial:
-      df: ${{ workflow.vehicle_trajs.return }}
-      time_col: segment_start
-      groupers: ${{ workflow.groupers.return }}
-      cast_to_datetime: true
-      format: mixed
-
-  - name: Add temporal index to motorbike trajs
-    id: temporal_motor_traj
-    task: add_temporal_index
-    partial:
-      df: ${{ workflow.motor_trajs.return }}
-      time_col: segment_start
-      groupers: ${{ workflow.groupers.return }}
-      cast_to_datetime: true
-      format: mixed
-
-  - name: Rename foot traj columns
-    id: rename_foot_trajs
+  - name: Name the patrol track columns
+    id: rename_trajs
     task: map_columns
     partial:
-      raise_if_not_found: true
+      df: ${{ workflow.patrol_trajs.return }}
       drop_columns: []
       retain_columns: []
-      rename_columns: {
-        "extra__created_at":"created_at",
-        "extra__id":"id",
-        "extra__participants":"participants",
-        "extra__patrol_end_time":"patrol_end_time",
-        "extra__patrol_id":"patrol_id",
-        "extra__patrol_purpose":"patrol_purpose",
-        "extra__patrol_serial_number":"patrol_serial_number",
-        "extra__patrol_start_time":"patrol_start_time",
-        "extra__patrol_status":"patrol_status",
-        "extra__patrol_subject":"patrol_subject",
-        "extra__patrol_title":"patrol_title",
-        "extra__patrol_type":"patrol_type",
-        "extra__patrol_type__value":"patrol_type_value",
-        "extra__subject_id":"subject_id",
-        "extra__transport_type":"transport_type"
-        }
-      df: ${{ workflow.temporal_foot_traj.return }}
+      rename_columns:
+        extra__patrol_id: patrol_id
+        extra__patrol_segment_id: patrol_segment_id
+        extra__transport_type: transport_type
+        extra__patrol_purpose: patrol_purpose
+        extra__patrol_subject: patrol_subject
+        extra__patrol_serial_number: patrol_serial_number
+        extra__patrol_type__value: patrol_type
+      raise_if_not_found: false
+      duplicate_strategy: suffix
 
-  - name: Rename vehicle traj columns
-    id: rename_vehicle_trajs
-    task: map_columns
+  # A patrol that started before the time range or was closed after it still counts, but only
+  # its track inside the time range does. The legs here are cut to the time range (the legs
+  # above are not, so a patrol's details still come from its first leg).
+  - name: Patrol legs within the time range
+    id: get_patrol_legs_in_range
+    task: get_patrol_segments_from_patrols_df
     partial:
-      raise_if_not_found: true
-      drop_columns: []
-      retain_columns: []
-      rename_columns: {
-        "extra__created_at":"created_at",
-        "extra__id":"id",
-        "extra__participants":"participants",
-        "extra__patrol_end_time":"patrol_end_time",
-        "extra__patrol_id":"patrol_id",
-        "extra__patrol_purpose":"patrol_purpose",
-        "extra__patrol_serial_number":"patrol_serial_number",
-        "extra__patrol_start_time":"patrol_start_time",
-        "extra__patrol_status":"patrol_status",
-        "extra__patrol_subject":"patrol_subject",
-        "extra__patrol_title":"patrol_title",
-        "extra__patrol_type":"patrol_type",
-        "extra__patrol_type__value":"patrol_type_value",
-        "extra__subject_id":"subject_id",
-        "extra__transport_type":"transport_type"
-        }
-      df: ${{ workflow.temporal_vehicle_traj.return }}
+      patrols_df: ${{ workflow.patrols_with_details.return }}
+      time_range: ${{ workflow.time_range.return }}
+      truncate_to_time_range: true
+      raise_on_empty: false
 
-  - name: Rename motor traj columns
-    id: rename_motor_trajs
-    task: map_columns
+  # Each track segment is cut to its leg: the line drawn across a pause between legs, and
+  # track before or after the time range, are left out with their distance and time.
+  - name: Patrol tracks within their legs
+    id: patrol_tracks
+    task: clip_patrol_tracks_to_legs
     partial:
-      raise_if_not_found: true
-      drop_columns: []
-      retain_columns: []
-      rename_columns: {
-        "extra__created_at":"created_at",
-        "extra__id":"id",
-        "extra__participants":"participants",
-        "extra__patrol_end_time":"patrol_end_time",
-        "extra__patrol_id":"patrol_id",
-        "extra__patrol_purpose":"patrol_purpose",
-        "extra__patrol_serial_number":"patrol_serial_number",
-        "extra__patrol_start_time":"patrol_start_time",
-        "extra__patrol_status":"patrol_status",
-        "extra__patrol_subject":"patrol_subject",
-        "extra__patrol_title":"patrol_title",
-        "extra__patrol_type":"patrol_type",
-        "extra__patrol_type__value":"patrol_type_value",
-        "extra__subject_id":"subject_id",
-        "extra__transport_type":"transport_type"
-        }
-      df: ${{ workflow.temporal_motor_traj.return }}
+      trajectories: ${{ workflow.rename_trajs.return }}
+      legs: ${{ workflow.get_patrol_legs_in_range.return }}
 
-  - name: Summarize foot patrol metrics
-    id: foot_patrol_metrics
+  # 6. --- Patrol effort by transport ---
+  - name: Patrol effort by transport
+    id: effort_by_transport
     task: summarize_df
     partial:
+      df: ${{ workflow.patrol_tracks.return }}
       groupby_cols:
-        - patrol_type_value
+        - transport_type
       summary_params:
-        - display_name: no_of_patrols
+        - display_name: Patrols
           aggregator: nunique
           column: patrol_id
-
-        - display_name: distance_km
+          decimal_places: 0
+        - display_name: Distance (km)
           aggregator: sum
           column: dist_meters
           original_unit: m
           new_unit: km
-
-        - display_name: duration_hrs
+          decimal_places: 1
+        - display_name: Time on Patrol (h)
           aggregator: sum
           column: timespan_seconds
           original_unit: s
           new_unit: h
-
-        - display_name: average_speed 
-          aggregator: mean 
-          column: speed_kmhr
+          decimal_places: 1
       reset_index: true
-      df: ${{ workflow.rename_foot_trajs.return }}
 
-  - name: Persist foot patrol metrics
-    id: persist_foot_df
-    task: persist_df
+  - name: Patrols as whole numbers (transport)
+    id: effort_by_transport_int
+    task: convert_columns_to_int
     partial:
-      root_path: ${{ env.ECOSCOPE_WORKFLOWS_RESULTS }}
-      filetype: csv
-      filename: foot_patrol_efforts
-      df: ${{ workflow.foot_patrol_metrics.return }}
+      df: ${{ workflow.effort_by_transport.return }}
+      columns:
+        - Patrols
+      errors: coerce
+      fill_value: 0
+      keep_missing: false
 
-  - name: Summarize vehicle patrol metrics
-    id: vehicle_patrol_metrics
-    task: summarize_df
-    partial:
-      groupby_cols:
-        - patrol_type_value
-      summary_params:
-        - display_name: no_of_patrols
-          aggregator: nunique
-          column: patrol_id
-        - display_name: distance_km
-          aggregator: sum
-          column: dist_meters
-          original_unit: m
-          new_unit: km
-        - display_name: duration_hrs
-          aggregator: sum
-          column: timespan_seconds
-          original_unit: s
-          new_unit: h
-        - display_name: average_speed 
-          aggregator: mean 
-          column: speed_kmhr
-      reset_index: true
-      df: ${{ workflow.rename_vehicle_trajs.return }}
-
-  - name: Persist vehicle patrol metrics
-    id: persist_vehicle_df
-    task: persist_df
-    partial:
-      root_path: ${{ env.ECOSCOPE_WORKFLOWS_RESULTS }}
-      filetype: csv
-      df: ${{ workflow.vehicle_patrol_metrics.return }}
-      filename: vehicle_patrol_efforts
-
- # Motorbike patrol metrics and persist
-  - name: Summarize motorbike patrol metrics
-    id: motor_patrol_metrics
-    task: summarize_df
-    partial:
-      groupby_cols:
-        - patrol_type_value
-      summary_params:
-        - display_name: no_of_patrols
-          aggregator: nunique
-          column: patrol_id
-        - display_name: distance_km
-          aggregator: sum
-          column: dist_meters
-          original_unit: m
-          new_unit: km
-        - display_name: duration_hrs
-          aggregator: sum
-          column: timespan_seconds
-          original_unit: s
-          new_unit: h
-        - display_name: average_speed 
-          aggregator: mean 
-          column: speed_kmhr
-      reset_index: true
-      df: ${{ workflow.rename_motor_trajs.return }}
-
-  - name: Persist motorbike patrol metrics
-    id: persist_motor_df
-    task: persist_df
-    partial:
-      root_path: ${{ env.ECOSCOPE_WORKFLOWS_RESULTS }}
-      filetype: csv
-      df: ${{ workflow.motor_patrol_metrics.return }}
-      filename: motorbike_patrol_efforts
-
-  - name: Create foot patrol coverage grid 
-    id: foot_patrol_coverage
-    task: create_patrol_coverage_grid 
-    partial: 
-      trajs: ${{ workflow.rename_foot_trajs.return }}
-      aoi: ${{ workflow.filter_conservancy_boundary.return }}
-      grid_cell_size: 1000 
-      keep_empty_cells: false
-
-  - name: Create vehicle patrol coverage grid 
-    id: vehicle_patrol_coverage
-    task: create_patrol_coverage_grid 
-    partial: 
-      trajs: ${{ workflow.rename_vehicle_trajs.return }}
-      aoi: ${{ workflow.filter_conservancy_boundary.return }}
-      grid_cell_size: 1000 
-      keep_empty_cells: false
-
-  - name: Create motor patrol coverage grid 
-    id: motor_patrol_coverage
-    task: create_patrol_coverage_grid 
-    partial: 
-      trajs: ${{ workflow.rename_motor_trajs.return }}
-      aoi: ${{ workflow.filter_conservancy_boundary.return }}
-      grid_cell_size: 1000 
-      keep_empty_cells: false
-
-  - name: Reproject foot patrols coverage grid to epsg 4326
-    id: reproject_foot
-    task: reproject_gdf 
-    partial: 
-      gdf: ${{ workflow.foot_patrol_coverage.return }}
-      target_crs: "EPSG:4326"
-
-  - name: Reproject vehicle patrols coverage grid to epsg 4326
-    id: reproject_vehicle
-    task: reproject_gdf 
-    partial: 
-      gdf: ${{ workflow.vehicle_patrol_coverage.return }}
-      target_crs: "EPSG:4326"
-
-  - name: Reproject motor patrols coverage grid to epsg 4326
-    id: reproject_motor
-    task: reproject_gdf 
-    partial: 
-      gdf: ${{ workflow.motor_patrol_coverage.return }}
-      target_crs: "EPSG:4326"
-
-  # Foot patrol map
-  - name: Apply bin classification on foot patrol grids
-    id: apply_foot_class_grid
-    task: apply_classification
-    partial:
-      input_column_name: unique_patrol_count
-      output_column_name: density_bins 
-      label_options:
-        label_ranges: false
-        label_decimals: 1
-      classification_options:
-        k: 5
-        scheme: "equal_interval"
-      df: ${{ workflow.reproject_foot.return }}
-
-  - name: Apply Colormap to foot patrol grid visits
-    id: apply_foot_grid_colormap
-    task: apply_color_map
-    partial:
-      input_column_name: density_bins
-      colormap: RdYlGn
-      output_column_name: density_colors
-      df: ${{ workflow.apply_foot_class_grid.return }}
-
-  - name: Create  foot patrol visit grid layers
-    id: generate_foot_grid_layer
-    task: ecoscope_workflows_ext_custom.tasks.results.create_geojson_layer
-    partial:
-      layer_style: 
-        filled: true 
-        stroked: true 
-        extruded: false 
-        wireframe: false
-        get_fill_color: density_colors
-        get_line_color: [0, 0, 0]
-        opacity: 0.35
-        get_line_width: 0.95
-        get_elevation: 0
-        get_point_radius: 1
-        line_width_units: pixels 
-        line_width_scale: 1 
-        line_width_min_pixels: 1
-        line_width_max_pixels: 5
-      legend:
-        title: Grid Cell Visits
-        label_column: density_bins
-        color_column: density_colors
-      geodataframe: ${{ workflow.apply_foot_grid_colormap.return }}
-      data_url: null
-
-  - name: Combine styled layers with foot patrol layer
-    id: combine_foot_patrol
-    task: ecoscope_workflows_ext_ste.tasks.spatial_operations.combine_deckgl_map_layers
-    partial:
-      static_layers:
-        - ${{ workflow.create_parcels_layer.return }}
-        - ${{ workflow.create_conservancy_layer.return }}
-      grouped_layers: ${{ workflow.generate_foot_grid_layer.return }}
-
-  - name: Draw foot patrol map
-    id: draw_foot_map
-    task: ecoscope_workflows_ext_big_life.tasks.results.draw_map
-    partial:
-      tile_layers: ${{ workflow.configure_base_maps.return }}
-      static: false
-      title: null
-      max_zoom: 10
-      legend_style:
-        placement: "bottom-right"
-      geo_layers: ${{ workflow.combine_foot_patrol.return }}
-      view_state: ${{ workflow.gdf_image_extent.return }}
-
-  - name: Persist foot patrol map HTML paths
-    id: persist_foot_urls
-    task: persist_text
-    partial:
-      root_path: ${{ env.ECOSCOPE_WORKFLOWS_RESULTS }}
-      text: ${{ workflow.draw_foot_map.return }}
-      filename: foot_patrol_map.html
-
-  - name: Convert foot patrol map to png
-    id: convert_foot_png
-    task: html_to_png
-    partial:
-      output_dir: ${{ env.ECOSCOPE_WORKFLOWS_RESULTS }}
-      html_path: ${{ workflow.persist_foot_urls.return }}
-      config:
-        full_page: false
-        device_scale_factor: 2.0
-        wait_for_timeout: 40000
-        max_concurrent_pages: 1
-
-  - name: Create foot patrol map widget
-    id: foot_map_widget
-    task: create_map_widget_single_view
-    partial:
-      title: "Foot Patrol Coverage Map"
-      data: ${{ workflow.persist_foot_urls.return }}
-
-  # Vehicle patrol map
-  - name: Apply bin classification on vehicle patrol grids
-    id: apply_vh_class_grid
-    task: apply_classification
-    partial:
-      input_column_name: unique_patrol_count
-      output_column_name: density_bins 
-      label_options:
-        label_ranges: false
-        label_decimals: 1
-      classification_options:
-        k: 5
-        scheme: "equal_interval"
-      df: ${{ workflow.reproject_vehicle.return }}
-
-  - name: Apply Colormap to vehicle patrol grid visits
-    id: apply_vh_grid_colormap
-    task: apply_color_map
-    partial:
-      input_column_name: density_bins
-      colormap: RdYlGn
-      output_column_name: density_colors
-      df: ${{ workflow.apply_vh_class_grid.return }}
-
-  - name: Create vehicle patrol visit grid layers
-    id: generate_vh_grid_layer
-    task: ecoscope_workflows_ext_custom.tasks.results.create_geojson_layer
-    partial:
-      layer_style: 
-        filled: true 
-        stroked: true 
-        extruded: false 
-        wireframe: false
-        get_fill_color: density_colors
-        get_line_color: [0, 0, 0]
-        opacity: 0.35
-        get_line_width: 0.95
-        get_elevation: 0
-        get_point_radius: 1
-        line_width_units: pixels 
-        line_width_scale: 1 
-        line_width_min_pixels: 1
-        line_width_max_pixels: 5
-      legend:
-        title: Grid Cell Visits
-        label_column: density_bins
-        color_column: density_colors
-      geodataframe: ${{ workflow.apply_vh_grid_colormap.return }}
-      data_url: null
-
-  - name: Combine styled layers with vehicle patrol layer
-    id: combine_vh_patrol
-    task: ecoscope_workflows_ext_ste.tasks.spatial_operations.combine_deckgl_map_layers
-    partial:
-      static_layers:
-        - ${{ workflow.create_parcels_layer.return }}
-        - ${{ workflow.create_conservancy_layer.return }}
-      grouped_layers: ${{ workflow.generate_vh_grid_layer.return }}
-
-  - name: Draw vehicle patrol map
-    id: draw_vh_map
-    task: ecoscope_workflows_ext_big_life.tasks.results.draw_map
-    partial:
-      tile_layers: ${{ workflow.configure_base_maps.return }}
-      static: false
-      title: null
-      max_zoom: 10
-      legend_style:
-        placement: "bottom-right"
-      geo_layers: ${{ workflow.combine_vh_patrol.return }}
-      view_state: ${{ workflow.gdf_image_extent.return }}
-
-  - name: Persist vehicle patrol map HTML paths
-    id: persist_vh_urls
-    task: persist_text
-    partial:
-      root_path: ${{ env.ECOSCOPE_WORKFLOWS_RESULTS }}
-      text: ${{ workflow.draw_vh_map.return }}
-      filename: vehicle_patrol_map.html
-
-  - name: Convert vehicle patrol map to png
-    id: convert_vh_png
-    task: html_to_png
-    partial:
-      output_dir: ${{ env.ECOSCOPE_WORKFLOWS_RESULTS }}
-      html_path: ${{ workflow.persist_vh_urls.return }}
-      config:
-        full_page: false
-        device_scale_factor: 2.0
-        wait_for_timeout: 40000
-        max_concurrent_pages: 1
-
-  - name: Create vehicle patrol map widget
-    id: vh_map_widget
-    task: create_map_widget_single_view
-    partial:
-      title: "Vehicle Patrol Coverage Map"
-      data: ${{ workflow.persist_vh_urls.return }}
-
-  # Motor patrol map
-  - name: Apply bin classification on motor patrol grids
-    id: apply_mr_class_grid
-    task: apply_classification
-    partial:
-      input_column_name: unique_patrol_count
-      output_column_name: density_bins 
-      label_options:
-        label_ranges: false
-        label_decimals: 1
-      classification_options:
-        k: 5
-        scheme: "equal_interval"
-      df: ${{ workflow.reproject_motor.return }}
-
-  - name: Apply Colormap to motor patrol grid visits
-    id: apply_mr_grid_colormap
-    task: apply_color_map
-    partial:
-      input_column_name: density_bins
-      colormap: RdYlGn
-      output_column_name: density_colors
-      df: ${{ workflow.apply_mr_class_grid.return }}
-
-  - name: Create motor patrol visit grid layers
-    id: generate_mr_grid_layer
-    task: ecoscope_workflows_ext_custom.tasks.results.create_geojson_layer
-    partial:
-      layer_style: 
-        filled: true 
-        stroked: true 
-        extruded: false 
-        wireframe: false
-        get_fill_color: density_colors
-        get_line_color: [0, 0, 0]
-        opacity: 0.35 
-        get_line_width: 0.95
-        get_elevation: 0
-        get_point_radius: 1
-        line_width_units: pixels 
-        line_width_scale: 1 
-        line_width_min_pixels: 1
-        line_width_max_pixels: 5
-      legend:
-        title: Grid Cell Visits
-        label_column: density_bins
-        color_column: density_colors
-      geodataframe: ${{ workflow.apply_mr_grid_colormap.return }}
-      data_url: null
-
-  - name: Combine styled layers with motor patrol layer
-    id: combine_mr_patrol
-    task: ecoscope_workflows_ext_ste.tasks.spatial_operations.combine_deckgl_map_layers
-    partial:
-      static_layers:
-        - ${{ workflow.create_parcels_layer.return }}
-        - ${{ workflow.create_conservancy_layer.return }}
-      grouped_layers: ${{ workflow.generate_mr_grid_layer.return }}
-
-  - name: Draw motor patrol map
-    id: draw_mr_map
-    task: ecoscope_workflows_ext_big_life.tasks.results.draw_map
-    partial:
-      tile_layers: ${{ workflow.configure_base_maps.return }}
-      static: false
-      title: null
-      max_zoom: 10
-      legend_style:
-        placement: "bottom-right"
-      geo_layers: ${{ workflow.combine_mr_patrol.return }}
-      view_state: ${{ workflow.gdf_image_extent.return }}
-
-  - name: Persist motor patrol map HTML paths
-    id: persist_mr_urls
-    task: persist_text
-    partial:
-      root_path: ${{ env.ECOSCOPE_WORKFLOWS_RESULTS }}
-      text: ${{ workflow.draw_mr_map.return }}
-      filename: motor_patrol_map.html
-
-  - name: Convert motor patrol map to png
-    id: convert_mr_png
-    task: html_to_png
-    partial:
-      output_dir: ${{ env.ECOSCOPE_WORKFLOWS_RESULTS }}
-      html_path: ${{ workflow.persist_mr_urls.return }}
-      config:
-        full_page: false
-        device_scale_factor: 2.0
-        wait_for_timeout: 40000
-        max_concurrent_pages: 1
-
-  - name: Create motor patrol map widget
-    id: mr_map_widget
-    task: create_map_widget_single_view
-    partial:
-      title: "Motorbike Patrol Coverage Map"
-      data: ${{ workflow.persist_mr_urls.return }}
-
-  #Overall patrols
-  - name: Concatenate dataframes 
-    id: concat_dataframes 
-    task: concatenate_dataframes
-    partial: 
-      list_df: 
-        - ${{ workflow.rename_foot_trajs.return }}
-        - ${{ workflow.rename_vehicle_trajs.return }}
-        - ${{ workflow.rename_motor_trajs.return }}
-      axis: 0 
-      join: "outer"
-      ignore_index: true
-      keys: null
-      levels: null
-      names: null
-      verify_integrity: false
-      sort: false
-      copy: null
-
-  - name: Create overall patrol coverage grid 
-    id: overall_patrol_coverage
-    task: create_patrol_coverage_grid 
-    partial: 
-      trajs: ${{ workflow.concat_dataframes.return }}
-      aoi: ${{ workflow.filter_conservancy_boundary.return }}
-      grid_cell_size: 1000 
-      keep_empty_cells: false
-
-  - name: Reproject overall patrols coverage grid to epsg 4326
-    id: reproject_overall
-    task: reproject_gdf 
-    partial: 
-      gdf: ${{ workflow.overall_patrol_coverage.return }}
-      target_crs: "EPSG:4326"
-
-  # Overall patrol map
-  - name: Apply bin classification on overall patrol grids
-    id: apply_ov_class_grid
-    task: apply_classification
-    partial:
-      input_column_name: unique_patrol_count
-      output_column_name: density_bins 
-      label_options:
-        label_ranges: false
-        label_decimals: 1
-      classification_options:
-        k: 5
-        scheme: "equal_interval"
-      df: ${{ workflow.reproject_overall.return }}
-
-  - name: Apply Colormap to overall patrol grid visits
-    id: apply_ov_grid_colormap
-    task: apply_color_map
-    partial:
-      input_column_name: density_bins
-      colormap: RdYlGn
-      output_column_name: density_colors
-      df: ${{ workflow.apply_ov_class_grid.return }}
-
-  - name: Create overall patrol visit grid layers
-    id: generate_ov_grid_layer
-    task: ecoscope_workflows_ext_custom.tasks.results.create_geojson_layer
-    partial:
-      layer_style: 
-        filled: true 
-        stroked: true 
-        extruded: false 
-        wireframe: false
-        get_fill_color: density_colors
-        get_line_color: [0, 0, 0]
-        opacity: 0.35 
-        get_line_width: 0.95
-        get_elevation: 0
-        get_point_radius: 1
-        line_width_units: pixels 
-        line_width_scale: 1 
-        line_width_min_pixels: 1
-        line_width_max_pixels: 5
-      legend:
-        title: Grid Cell Visits
-        label_column: density_bins
-        color_column: density_colors
-      geodataframe: ${{ workflow.apply_ov_grid_colormap.return }}
-      data_url: null
-
-  - name: Combine styled layers with overall patrol layer
-    id: combine_ov_patrol
-    task: ecoscope_workflows_ext_ste.tasks.spatial_operations.combine_deckgl_map_layers
-    partial:
-      static_layers:
-        - ${{ workflow.create_parcels_layer.return }}
-        - ${{ workflow.create_conservancy_layer.return }}
-      grouped_layers: ${{ workflow.generate_ov_grid_layer.return }}
-
-  - name: Draw overall patrol map
-    id: draw_ov_map
-    task: ecoscope_workflows_ext_big_life.tasks.results.draw_map
-    partial:
-      tile_layers: ${{ workflow.configure_base_maps.return }}
-      static: false
-      title: null
-      max_zoom: 10
-      legend_style:
-        placement: "bottom-right"
-      geo_layers: ${{ workflow.combine_ov_patrol.return }}
-      view_state: ${{ workflow.gdf_image_extent.return }}
-
-  - name: Persist overall patrol map HTML paths
-    id: persist_ov_urls
-    task: persist_text
-    partial:
-      root_path: ${{ env.ECOSCOPE_WORKFLOWS_RESULTS }}
-      text: ${{ workflow.draw_ov_map.return }}
-      filename: overall_patrol_map.html
-
-  - name: Convert overall patrol map to png
-    id: convert_ov_png
-    task: html_to_png
-    partial:
-      output_dir: ${{ env.ECOSCOPE_WORKFLOWS_RESULTS }}
-      html_path: ${{ workflow.persist_ov_urls.return }}
-      config:
-        full_page: false
-        device_scale_factor: 2.0
-        wait_for_timeout: 40000
-        max_concurrent_pages: 1
-
-  - name: Create overall patrol map widget
-    id: ov_map_widget
-    task: create_map_widget_single_view
-    partial:
-      title: "Overall Patrol Coverage Map"
-      data: ${{ workflow.persist_ov_urls.return }}
-
-  - name: Persist combined trajectories data
-    id: persist_trajectories_data
-    task: persist_df
-    partial:
-      root_path: ${{ env.ECOSCOPE_WORKFLOWS_RESULTS }}
-      filetype: geoparquet
-      df: ${{ workflow.reproject_overall.return }}
-      filename: patrol_trajectories
-
-  - name: Summarize overall ranger patrol metrics
-    id: ranger_patrol_metrics
-    task: summarize_df
-    partial:
-      groupby_cols:
-        - participants
-      summary_params:
-        - display_name: number_of_patrols
-          aggregator: nunique
-          column: patrol_id
-          original_unit: null 
-          new_unit: null
-          decimal_places: 0 
-
-        - display_name: distance_km
-          aggregator: sum
-          column: dist_meters
-          original_unit: m
-          new_unit: km
-          decimal_places: 2
-
-        - display_name: duration_hours
-          aggregator: sum
-          column: timespan_seconds
-          original_unit: s
-          new_unit: h
-          decimal_places: 2
-
-      reset_index: true
-      df: ${{ workflow.concat_dataframes.return }}
-
-  - name: Fill missing values with Undefined
-    id: fill_participants
-    task: fill_missing_values
-    partial:
-      df: ${{ workflow.ranger_patrol_metrics.return }}
-      subset: 
-        - participants
-      value: Undefined
-  
-  - name: Convert number_of_patrols column to int 
-    id: no_of_patrols_int 
-    task: convert_columns_to_int 
-    partial: 
-      df: ${{ workflow.fill_participants.return }}
-      columns: 
-        - number_of_patrols 
-      errors: coerce 
-      fill_value: 0 
-
-  - name: Persist total patrol coverage 
-    id: persist_total_df
-    task: persist_df
-    partial:
-      root_path: ${{ env.ECOSCOPE_WORKFLOWS_RESULTS }}
-      filetype: csv
-      df: ${{ workflow.no_of_patrols_int.return }}
-      filename: overall_patrol_efforts
-
-  - name: Rename overall patrol efforts columns for display
-    id: rename_patrol_efforts_display
+  - name: Name the transport column
+    id: rename_effort_by_transport
     task: map_columns
     partial:
-      raise_if_not_found: true
+      df: ${{ workflow.effort_by_transport_int.return }}
       drop_columns: []
       retain_columns: []
-      rename_columns: {
-        "participants":"Participants",
-        "number_of_patrols":"Number of Patrols",
-        "distance_km":"Distance(Km)",
-        "duration_hours":"Duration(Hours)"
-      }
-      df: ${{ workflow.no_of_patrols_int.return }}
+      rename_columns:
+        transport_type: Transport Type
+      raise_if_not_found: false
+      duplicate_strategy: suffix
 
-  - name: Draw overall patrol efforts table
-    id: patrol_efforts_table_html
+  - name: Use the transport as the transport CSV's first column
+    id: effort_by_transport_csv
+    task: set_index_column
+    partial:
+      df: ${{ workflow.rename_effort_by_transport.return }}
+      column: Transport Type
+
+  - name: Save patrol effort by transport (CSV)
+    id: persist_effort_by_transport
+    task: persist_df
+    partial:
+      root_path: ${{ env.ECOSCOPE_WORKFLOWS_RESULTS }}
+      filetype: csv
+      df: ${{ workflow.effort_by_transport_csv.return }}
+      filename: patrol_effort_by_transport
+      columns: null
+      sanitize: false
+
+  - name: Draw patrol effort by transport table
+    id: effort_by_transport_table_html
     task: draw_table
     partial:
-      dataframe: ${{ workflow.rename_patrol_efforts_display.return }}
+      dataframe: ${{ workflow.rename_effort_by_transport.return }}
       columns: null
-      table_config: {enable_sorting: true, enable_filtering: true, enable_download: false, hide_header: false}
-      widget_id: "Overall Patrol Efforts"
+      table_config:
+        enable_sorting: true
+        enable_filtering: true
+        enable_download: true
+        hide_header: false
 
-  - name: Save overall patrol efforts table (HTML)
-    id: patrol_efforts_table_url
+  - name: Save patrol effort by transport table (HTML)
+    id: effort_by_transport_table_url
     task: persist_text
     partial:
       root_path: ${{ env.ECOSCOPE_WORKFLOWS_RESULTS }}
-      text: ${{ workflow.patrol_efforts_table_html.return }}
-      filename: overall_patrol_efforts_table.html
+      text: ${{ workflow.effort_by_transport_table_html.return }}
+      filename: patrol_effort_by_transport.html
 
-  - name: Create overall patrol efforts table widget
-    id: patrol_efforts_table_widget
+  - name: Create patrol effort by transport table widget
+    id: effort_by_transport_widget
     task: create_table_widget_single_view
+    skipif:
+      conditions:
+        - never
     partial:
-      title: "Overall Patrol Efforts"
-      data: ${{ workflow.patrol_efforts_table_url.return }}
+      title: "Patrol Effort by Transport"
+      data: ${{ workflow.effort_by_transport_table_url.return }}
 
-  - name: Reproject conservancy to epsg:3857
-    id: reproject_conservancy
-    task: reproject_gdf 
-    partial: 
+  # 7. --- Patrol effort by ranger ---
+  # Every participant gets the patrol's full distance and time within the time range.
+  - name: Participants of each patrol
+    id: patrol_participants
+    task: map_columns
+    partial:
+      df: ${{ workflow.patrol_details.return }}
+      drop_columns: []
+      retain_columns:
+        - patrol_id
+        - participants
+      rename_columns: {}
+      raise_if_not_found: false
+      duplicate_strategy: suffix
+
+  - name: One row per participant
+    id: explode_participants
+    task: explode
+    partial:
+      df: ${{ workflow.patrol_participants.return }}
+      column_name: participants
+      ignore_index: true
+
+  - name: Patrols with a named participant
+    id: named_participants
+    task: filter_notna
+    partial:
+      df: ${{ workflow.explode_participants.return }}
+      column_names:
+        - participants
+
+  - name: Keep track distance and time
+    id: track_effort_columns
+    task: map_columns
+    partial:
+      df: ${{ workflow.patrol_tracks.return }}
+      drop_columns: []
+      retain_columns:
+        - patrol_id
+        - dist_meters
+        - timespan_seconds
+      rename_columns: {}
+      raise_if_not_found: false
+      duplicate_strategy: suffix
+
+  - name: Tracks per participant
+    id: tracks_per_participant
+    task: ecoscope.platform.tasks.transformation.merge_two_dataframes
+    partial:
+      left: ${{ workflow.track_effort_columns.return }}
+      right: ${{ workflow.named_participants.return }}
+      how: inner
+      on: patrol_id
+      left_on: null
+      right_on: null
+      left_index: false
+      right_index: false
+      fillna_value: null
+
+  - name: Patrol effort by ranger
+    id: effort_by_ranger
+    task: summarize_df
+    partial:
+      df: ${{ workflow.tracks_per_participant.return }}
+      groupby_cols:
+        - participants
+      summary_params:
+        - display_name: Patrols
+          aggregator: nunique
+          column: patrol_id
+          decimal_places: 0
+        - display_name: Distance (km)
+          aggregator: sum
+          column: dist_meters
+          original_unit: m
+          new_unit: km
+          decimal_places: 1
+        - display_name: Time on Patrol (h)
+          aggregator: sum
+          column: timespan_seconds
+          original_unit: s
+          new_unit: h
+          decimal_places: 1
+      reset_index: true
+
+  - name: Patrols as whole numbers (ranger)
+    id: effort_by_ranger_int
+    task: convert_columns_to_int
+    partial:
+      df: ${{ workflow.effort_by_ranger.return }}
+      columns:
+        - Patrols
+      errors: coerce
+      fill_value: 0
+      keep_missing: false
+
+  - name: Name the ranger column
+    id: rename_effort_by_ranger
+    task: map_columns
+    partial:
+      df: ${{ workflow.effort_by_ranger_int.return }}
+      drop_columns: []
+      retain_columns: []
+      rename_columns:
+        participants: Ranger
+      raise_if_not_found: false
+      duplicate_strategy: suffix
+
+  - name: Rangers in alphabetical order
+    id: sort_effort_by_ranger
+    task: sort_values
+    partial:
+      df: ${{ workflow.rename_effort_by_ranger.return }}
+      column_name: Ranger
+      ascending: true
+      na_position: last
+
+  - name: Use the ranger as the ranger CSV's first column
+    id: effort_by_ranger_csv
+    task: set_index_column
+    partial:
+      df: ${{ workflow.sort_effort_by_ranger.return }}
+      column: Ranger
+
+  - name: Save patrol effort by ranger (CSV)
+    id: persist_effort_by_ranger
+    task: persist_df
+    partial:
+      root_path: ${{ env.ECOSCOPE_WORKFLOWS_RESULTS }}
+      filetype: csv
+      df: ${{ workflow.effort_by_ranger_csv.return }}
+      filename: patrol_effort_by_ranger
+      columns: null
+      sanitize: false
+
+  - name: Draw patrol effort by ranger table
+    id: effort_by_ranger_table_html
+    task: draw_table
+    partial:
+      dataframe: ${{ workflow.sort_effort_by_ranger.return }}
+      columns: null
+      table_config:
+        enable_sorting: true
+        enable_filtering: true
+        enable_download: true
+        hide_header: false
+
+  - name: Save patrol effort by ranger table (HTML)
+    id: effort_by_ranger_table_url
+    task: persist_text
+    partial:
+      root_path: ${{ env.ECOSCOPE_WORKFLOWS_RESULTS }}
+      text: ${{ workflow.effort_by_ranger_table_html.return }}
+      filename: patrol_effort_by_ranger.html
+
+  - name: Create patrol effort by ranger table widget
+    id: effort_by_ranger_widget
+    task: create_table_widget_single_view
+    skipif:
+      conditions:
+        - never
+    partial:
+      title: "Patrol Effort by Ranger"
+      data: ${{ workflow.effort_by_ranger_table_url.return }}
+
+  # 7b. --- Ranger shifts by patrol purpose ---
+  # A shift is a day or a night a ranger was out on patrols of a purpose, however many patrols
+  # or legs that was. A Night patrol counts only when its leg starts between 20:00 and 05:00
+  # Nairobi time, and is dated by the evening the night began; other purposes count at any hour,
+  # by calendar day. A day and a night on the same date are two shifts. Purpose and participants
+  # come from the patrol details above (patrol record or forms), so older months count too.
+  - name: Patrol details on each leg
+    id: legs_with_details
+    task: ecoscope.platform.tasks.transformation.merge_two_dataframes
+    partial:
+      left: ${{ workflow.get_patrol_legs_in_range.return }}
+      right: ${{ workflow.patrol_details.return }}
+      how: inner
+      on: patrol_id
+      left_on: null
+      right_on: null
+      left_index: false
+      right_index: false
+      fillna_value: null
+
+  - name: Ranger Shifts by Patrol Purpose
+    id: ranger_shifts
+    task: count_shifts_by_category
+    partial:
+      df: ${{ workflow.legs_with_details.return }}
+      start_column: segment_start
+      category_column: patrol_purpose
+      people_column: participants
+      timezone: Africa/Nairobi
+      person_label: Ranger
+      people_id_column: null
+      apply_time_window: true
+      window_categories:
+        - Night
+      window_start: "20:00"
+      window_end: "05:00"
+
+  - name: Rangers in alphabetical order
+    id: sort_ranger_shifts
+    task: sort_values
+    partial:
+      df: ${{ workflow.ranger_shifts.return }}
+      column_name: Ranger
+      ascending: true
+      na_position: last
+
+  - name: Use the ranger as the shifts CSV's first column
+    id: ranger_shifts_csv
+    task: set_index_column
+    partial:
+      df: ${{ workflow.sort_ranger_shifts.return }}
+      column: Ranger
+
+  - name: Save ranger shifts (CSV)
+    id: persist_ranger_shifts
+    task: persist_df
+    partial:
+      root_path: ${{ env.ECOSCOPE_WORKFLOWS_RESULTS }}
+      filetype: csv
+      df: ${{ workflow.ranger_shifts_csv.return }}
+      filename: ranger_shifts
+      columns: null
+      sanitize: false
+
+  - name: Draw ranger shifts table
+    id: ranger_shifts_table_html
+    task: draw_table
+    partial:
+      dataframe: ${{ workflow.sort_ranger_shifts.return }}
+      columns: null
+      table_config:
+        enable_sorting: true
+        enable_filtering: true
+        enable_download: true
+        hide_header: false
+
+  - name: Save ranger shifts table (HTML)
+    id: ranger_shifts_table_url
+    task: persist_text
+    partial:
+      root_path: ${{ env.ECOSCOPE_WORKFLOWS_RESULTS }}
+      text: ${{ workflow.ranger_shifts_table_html.return }}
+      filename: ranger_shifts.html
+
+  - name: Create ranger shifts table widget
+    id: ranger_shifts_widget
+    task: create_table_widget_single_view
+    skipif:
+      conditions:
+        - never
+    partial:
+      title: "Ranger Shifts by Patrol Purpose"
+      data: ${{ workflow.ranger_shifts_table_url.return }}
+
+  # 8. --- Coverage maps ---
+  # The conservancies around Mara North in 1 km cells; each cell's colour is the number of
+  # different patrols that passed through it. Cells no patrol entered are left off.
+  - name: 1 km grid over the conservancies
+    id: coverage_meshgrid
+    task: create_meshgrid
+    partial:
+      aoi: ${{ workflow.filter_conservancy_boundary.return }}
+      auto_scale_or_custom_cell_size:
+        auto_scale_or_custom: Customize
+        grid_cell_size: 1000
+      crs: "EPSG:3857"
+      intersecting_only: true
+
+  # Every patrol, whatever its transport ("Not recorded" included).
+
+  # Per cell: patrols, visits (a patrol away for 30 minutes or more and back counts again),
+  # and the distance and time inside the cell. Cells on the boundary are cut to it.
+  - name: Overall patrols per cell
+    id: grid_all
+    task: summarize_patrol_grid
+    partial:
+      trajectories: ${{ workflow.patrol_tracks.return }}
+      meshgrid: ${{ workflow.coverage_meshgrid.return }}
+      time_range: ${{ workflow.time_range.return }}
+      study_area: ${{ workflow.filter_conservancy_boundary.return }}
+      patrol_id_column: patrol_id
+      min_minutes_away: 30
+
+  - name: Overall cells a patrol entered
+    id: grid_all_patrolled
+    task: filter_df
+    partial:
+      df: ${{ workflow.grid_all.return }}
+      column_name: patrol_count
+      op: ne
+      value: '0'
+      values: null
+      reset_index: false
+
+  - name: Overall coverage grid in latitude and longitude
+    id: grid_all_4326
+    task: reproject_gdf
+    partial:
+      gdf: ${{ workflow.grid_all_patrolled.return }}
+      target_crs: "EPSG:4326"
+
+  - name: Overall patrols per cell, in five classes
+    id: grid_all_classes
+    task: apply_classification
+    partial:
+      df: ${{ workflow.grid_all_4326.return }}
+      input_column_name: patrol_count
+      output_column_name: patrol_classes
+      label_options:
+        label_prefix: ""
+        label_suffix: ""
+        label_ranges: true
+        label_decimals: 0
+      classification_options:
+        scheme: natural_breaks
+        k: 5
+      no_data_label: null
+
+  - name: Colors for the overall classes
+    id: grid_all_colors
+    task: apply_color_map
+    partial:
+      df: ${{ workflow.grid_all_classes.return }}
+      input_column_name: patrol_classes
+      output_column_name: patrol_colors
+      colormap: RdYlGn
+      no_data_value: null
+      no_data_color: null
+
+  - name: Overall cell distance and time to one decimal
+    id: grid_all_rounded
+    task: format_numeric_columns
+    partial:
+      df: ${{ workflow.grid_all_colors.return }}
+      columns:
+        - km_patrolled
+        - hours_patrolled
+      decimal_places: 1
+      raise_if_not_found: false
+
+  # Hovering a cell shows its patrols, visits, distance and time only.
+  - name: Name the overall cell columns
+    id: grid_all_named
+    task: map_columns
+    partial:
+      df: ${{ workflow.grid_all_rounded.return }}
+      drop_columns:
+        - last_patrolled
+        - days_since_patrol
+      retain_columns: []
+      rename_columns:
+        patrol_count: Patrols
+        visit_count: Visits
+        km_patrolled: Distance (km)
+        hours_patrolled: Time on Patrol (h)
+      raise_if_not_found: false
+      duplicate_strategy: suffix
+
+  - name: Overall coverage layer
+    id: grid_all_layer
+    task: create_geojson_layer
+    partial:
+      geodataframe: ${{ workflow.grid_all_named.return }}
+      data_url: null
+      layer_style:
+        filled: true
+        stroked: true
+        opacity: 0.6
+        get_fill_color: patrol_colors
+        get_line_color: [33, 33, 33, 120]
+        get_line_width: 0.5
+        line_width_units: pixels
+      legend:
+        title: Patrols per 1 km cell
+        label_column: patrol_classes
+        color_column: patrol_colors
+        # Lowest class first; without it the classes are listed in the order the cells come.
+        sort: ascending
+        label_suffix: null
+      zoom: false
+      tooltip_columns:
+        - Patrols
+        - Visits
+        - Distance (km)
+        - Time on Patrol (h)
+
+  - name: Overall coverage map layers
+    id: grid_all_combined
+    task: combine_map_layers_pydeck
+    partial:
+      static_layers:
+        - ${{ workflow.create_parcels_layer.return }}
+        - ${{ workflow.create_conservancy_layer.return }}
+      grouped_layers: ${{ workflow.grid_all_layer.return }}
+
+  - name: Draw overall coverage map
+    id: grid_all_map
+    task: draw_map
+    partial:
+      output_type: html
+      tile_layers: ${{ workflow.configure_base_maps.return }}
+      static: false
+      title: null
+      max_zoom: 20
+      legend_style:
+        placement: bottom-right
+      geo_layers: ${{ workflow.grid_all_combined.return }}
+      view_state: ${{ workflow.gdf_image_extent.return }}
+
+  - name: Save overall coverage map (HTML)
+    id: persist_grid_all_map
+    task: persist_text
+    partial:
+      root_path: ${{ env.ECOSCOPE_WORKFLOWS_RESULTS }}
+      text: ${{ workflow.grid_all_map.return }}
+      filename: patrol_coverage_map.html
+
+  - name: Create overall coverage map widget
+    id: grid_all_widget
+    task: create_map_widget_single_view
+    skipif:
+      conditions:
+        - never
+    partial:
+      title: "Patrol Coverage Map"
+      data: ${{ workflow.persist_grid_all_map.return }}
+
+  - name: Save overall coverage map (PNG)
+    id: grid_all_png
+    task: html_to_png
+    partial:
+      output_dir: ${{ env.ECOSCOPE_WORKFLOWS_RESULTS }}
+      html_path: ${{ workflow.persist_grid_all_map.return }}
+      config:
+        full_page: false
+        device_scale_factor: 2.0
+        wait_for_timeout: 40000
+        max_concurrent_pages: 1
+
+  # Foot patrols only.
+  - name: Foot patrol tracks
+    id: trajs_foot
+    task: filter_df
+    partial:
+      df: ${{ workflow.patrol_tracks.return }}
+      column_name: transport_type
+      op: equal
+      value: Foot
+      values: null
+      reset_index: true
+
+  # Per cell: patrols, visits (a patrol away for 30 minutes or more and back counts again),
+  # and the distance and time inside the cell. Cells on the boundary are cut to it.
+  - name: Foot patrols per cell
+    id: grid_foot
+    task: summarize_patrol_grid
+    partial:
+      trajectories: ${{ workflow.trajs_foot.return }}
+      meshgrid: ${{ workflow.coverage_meshgrid.return }}
+      time_range: ${{ workflow.time_range.return }}
+      study_area: ${{ workflow.filter_conservancy_boundary.return }}
+      patrol_id_column: patrol_id
+      min_minutes_away: 30
+
+  - name: Foot cells a patrol entered
+    id: grid_foot_patrolled
+    task: filter_df
+    partial:
+      df: ${{ workflow.grid_foot.return }}
+      column_name: patrol_count
+      op: ne
+      value: '0'
+      values: null
+      reset_index: false
+
+  - name: Foot coverage grid in latitude and longitude
+    id: grid_foot_4326
+    task: reproject_gdf
+    partial:
+      gdf: ${{ workflow.grid_foot_patrolled.return }}
+      target_crs: "EPSG:4326"
+
+  - name: Foot patrols per cell, in five classes
+    id: grid_foot_classes
+    task: apply_classification
+    partial:
+      df: ${{ workflow.grid_foot_4326.return }}
+      input_column_name: patrol_count
+      output_column_name: patrol_classes
+      label_options:
+        label_prefix: ""
+        label_suffix: ""
+        label_ranges: true
+        label_decimals: 0
+      classification_options:
+        scheme: natural_breaks
+        k: 5
+      no_data_label: null
+
+  - name: Colors for the foot classes
+    id: grid_foot_colors
+    task: apply_color_map
+    partial:
+      df: ${{ workflow.grid_foot_classes.return }}
+      input_column_name: patrol_classes
+      output_column_name: patrol_colors
+      colormap: RdYlGn
+      no_data_value: null
+      no_data_color: null
+
+  - name: Foot cell distance and time to one decimal
+    id: grid_foot_rounded
+    task: format_numeric_columns
+    partial:
+      df: ${{ workflow.grid_foot_colors.return }}
+      columns:
+        - km_patrolled
+        - hours_patrolled
+      decimal_places: 1
+      raise_if_not_found: false
+
+  # Hovering a cell shows its patrols, visits, distance and time only.
+  - name: Name the foot cell columns
+    id: grid_foot_named
+    task: map_columns
+    partial:
+      df: ${{ workflow.grid_foot_rounded.return }}
+      drop_columns:
+        - last_patrolled
+        - days_since_patrol
+      retain_columns: []
+      rename_columns:
+        patrol_count: Patrols
+        visit_count: Visits
+        km_patrolled: Distance (km)
+        hours_patrolled: Time on Patrol (h)
+      raise_if_not_found: false
+      duplicate_strategy: suffix
+
+  - name: Foot coverage layer
+    id: grid_foot_layer
+    task: create_geojson_layer
+    partial:
+      geodataframe: ${{ workflow.grid_foot_named.return }}
+      data_url: null
+      layer_style:
+        filled: true
+        stroked: true
+        opacity: 0.6
+        get_fill_color: patrol_colors
+        get_line_color: [33, 33, 33, 120]
+        get_line_width: 0.5
+        line_width_units: pixels
+      legend:
+        title: Patrols per 1 km cell
+        label_column: patrol_classes
+        color_column: patrol_colors
+        # Lowest class first; without it the classes are listed in the order the cells come.
+        sort: ascending
+        label_suffix: null
+      zoom: false
+      tooltip_columns:
+        - Patrols
+        - Visits
+        - Distance (km)
+        - Time on Patrol (h)
+
+  - name: Foot coverage map layers
+    id: grid_foot_combined
+    task: combine_map_layers_pydeck
+    partial:
+      static_layers:
+        - ${{ workflow.create_parcels_layer.return }}
+        - ${{ workflow.create_conservancy_layer.return }}
+      grouped_layers: ${{ workflow.grid_foot_layer.return }}
+
+  - name: Draw foot coverage map
+    id: grid_foot_map
+    task: draw_map
+    partial:
+      output_type: html
+      tile_layers: ${{ workflow.configure_base_maps.return }}
+      static: false
+      title: null
+      max_zoom: 20
+      legend_style:
+        placement: bottom-right
+      geo_layers: ${{ workflow.grid_foot_combined.return }}
+      view_state: ${{ workflow.gdf_image_extent.return }}
+
+  - name: Save foot coverage map (HTML)
+    id: persist_grid_foot_map
+    task: persist_text
+    partial:
+      root_path: ${{ env.ECOSCOPE_WORKFLOWS_RESULTS }}
+      text: ${{ workflow.grid_foot_map.return }}
+      filename: foot_patrol_coverage_map.html
+
+  - name: Create foot coverage map widget
+    id: grid_foot_widget
+    task: create_map_widget_single_view
+    skipif:
+      conditions:
+        - never
+    partial:
+      title: "Foot Patrol Coverage Map"
+      data: ${{ workflow.persist_grid_foot_map.return }}
+
+  - name: Save foot coverage map (PNG)
+    id: grid_foot_png
+    task: html_to_png
+    partial:
+      output_dir: ${{ env.ECOSCOPE_WORKFLOWS_RESULTS }}
+      html_path: ${{ workflow.persist_grid_foot_map.return }}
+      config:
+        full_page: false
+        device_scale_factor: 2.0
+        wait_for_timeout: 40000
+        max_concurrent_pages: 1
+
+  # Vehicle patrols only.
+  - name: Vehicle patrol tracks
+    id: trajs_vehicle
+    task: filter_df
+    partial:
+      df: ${{ workflow.patrol_tracks.return }}
+      column_name: transport_type
+      op: equal
+      value: Vehicle
+      values: null
+      reset_index: true
+
+  # Per cell: patrols, visits (a patrol away for 30 minutes or more and back counts again),
+  # and the distance and time inside the cell. Cells on the boundary are cut to it.
+  - name: Vehicle patrols per cell
+    id: grid_vehicle
+    task: summarize_patrol_grid
+    partial:
+      trajectories: ${{ workflow.trajs_vehicle.return }}
+      meshgrid: ${{ workflow.coverage_meshgrid.return }}
+      time_range: ${{ workflow.time_range.return }}
+      study_area: ${{ workflow.filter_conservancy_boundary.return }}
+      patrol_id_column: patrol_id
+      min_minutes_away: 30
+
+  - name: Vehicle cells a patrol entered
+    id: grid_vehicle_patrolled
+    task: filter_df
+    partial:
+      df: ${{ workflow.grid_vehicle.return }}
+      column_name: patrol_count
+      op: ne
+      value: '0'
+      values: null
+      reset_index: false
+
+  - name: Vehicle coverage grid in latitude and longitude
+    id: grid_vehicle_4326
+    task: reproject_gdf
+    partial:
+      gdf: ${{ workflow.grid_vehicle_patrolled.return }}
+      target_crs: "EPSG:4326"
+
+  - name: Vehicle patrols per cell, in five classes
+    id: grid_vehicle_classes
+    task: apply_classification
+    partial:
+      df: ${{ workflow.grid_vehicle_4326.return }}
+      input_column_name: patrol_count
+      output_column_name: patrol_classes
+      label_options:
+        label_prefix: ""
+        label_suffix: ""
+        label_ranges: true
+        label_decimals: 0
+      classification_options:
+        scheme: natural_breaks
+        k: 5
+      no_data_label: null
+
+  - name: Colors for the vehicle classes
+    id: grid_vehicle_colors
+    task: apply_color_map
+    partial:
+      df: ${{ workflow.grid_vehicle_classes.return }}
+      input_column_name: patrol_classes
+      output_column_name: patrol_colors
+      colormap: RdYlGn
+      no_data_value: null
+      no_data_color: null
+
+  - name: Vehicle cell distance and time to one decimal
+    id: grid_vehicle_rounded
+    task: format_numeric_columns
+    partial:
+      df: ${{ workflow.grid_vehicle_colors.return }}
+      columns:
+        - km_patrolled
+        - hours_patrolled
+      decimal_places: 1
+      raise_if_not_found: false
+
+  # Hovering a cell shows its patrols, visits, distance and time only.
+  - name: Name the vehicle cell columns
+    id: grid_vehicle_named
+    task: map_columns
+    partial:
+      df: ${{ workflow.grid_vehicle_rounded.return }}
+      drop_columns:
+        - last_patrolled
+        - days_since_patrol
+      retain_columns: []
+      rename_columns:
+        patrol_count: Patrols
+        visit_count: Visits
+        km_patrolled: Distance (km)
+        hours_patrolled: Time on Patrol (h)
+      raise_if_not_found: false
+      duplicate_strategy: suffix
+
+  - name: Vehicle coverage layer
+    id: grid_vehicle_layer
+    task: create_geojson_layer
+    partial:
+      geodataframe: ${{ workflow.grid_vehicle_named.return }}
+      data_url: null
+      layer_style:
+        filled: true
+        stroked: true
+        opacity: 0.6
+        get_fill_color: patrol_colors
+        get_line_color: [33, 33, 33, 120]
+        get_line_width: 0.5
+        line_width_units: pixels
+      legend:
+        title: Patrols per 1 km cell
+        label_column: patrol_classes
+        color_column: patrol_colors
+        # Lowest class first; without it the classes are listed in the order the cells come.
+        sort: ascending
+        label_suffix: null
+      zoom: false
+      tooltip_columns:
+        - Patrols
+        - Visits
+        - Distance (km)
+        - Time on Patrol (h)
+
+  - name: Vehicle coverage map layers
+    id: grid_vehicle_combined
+    task: combine_map_layers_pydeck
+    partial:
+      static_layers:
+        - ${{ workflow.create_parcels_layer.return }}
+        - ${{ workflow.create_conservancy_layer.return }}
+      grouped_layers: ${{ workflow.grid_vehicle_layer.return }}
+
+  - name: Draw vehicle coverage map
+    id: grid_vehicle_map
+    task: draw_map
+    partial:
+      output_type: html
+      tile_layers: ${{ workflow.configure_base_maps.return }}
+      static: false
+      title: null
+      max_zoom: 20
+      legend_style:
+        placement: bottom-right
+      geo_layers: ${{ workflow.grid_vehicle_combined.return }}
+      view_state: ${{ workflow.gdf_image_extent.return }}
+
+  - name: Save vehicle coverage map (HTML)
+    id: persist_grid_vehicle_map
+    task: persist_text
+    partial:
+      root_path: ${{ env.ECOSCOPE_WORKFLOWS_RESULTS }}
+      text: ${{ workflow.grid_vehicle_map.return }}
+      filename: vehicle_patrol_coverage_map.html
+
+  - name: Create vehicle coverage map widget
+    id: grid_vehicle_widget
+    task: create_map_widget_single_view
+    skipif:
+      conditions:
+        - never
+    partial:
+      title: "Vehicle Patrol Coverage Map"
+      data: ${{ workflow.persist_grid_vehicle_map.return }}
+
+  - name: Save vehicle coverage map (PNG)
+    id: grid_vehicle_png
+    task: html_to_png
+    partial:
+      output_dir: ${{ env.ECOSCOPE_WORKFLOWS_RESULTS }}
+      html_path: ${{ workflow.persist_grid_vehicle_map.return }}
+      config:
+        full_page: false
+        device_scale_factor: 2.0
+        wait_for_timeout: 40000
+        max_concurrent_pages: 1
+
+  # Motorbike patrols only.
+  - name: Motorbike patrol tracks
+    id: trajs_motorbike
+    task: filter_df
+    partial:
+      df: ${{ workflow.patrol_tracks.return }}
+      column_name: transport_type
+      op: equal
+      value: Motorbike
+      values: null
+      reset_index: true
+
+  # Per cell: patrols, visits (a patrol away for 30 minutes or more and back counts again),
+  # and the distance and time inside the cell. Cells on the boundary are cut to it.
+  - name: Motorbike patrols per cell
+    id: grid_motorbike
+    task: summarize_patrol_grid
+    partial:
+      trajectories: ${{ workflow.trajs_motorbike.return }}
+      meshgrid: ${{ workflow.coverage_meshgrid.return }}
+      time_range: ${{ workflow.time_range.return }}
+      study_area: ${{ workflow.filter_conservancy_boundary.return }}
+      patrol_id_column: patrol_id
+      min_minutes_away: 30
+
+  - name: Motorbike cells a patrol entered
+    id: grid_motorbike_patrolled
+    task: filter_df
+    partial:
+      df: ${{ workflow.grid_motorbike.return }}
+      column_name: patrol_count
+      op: ne
+      value: '0'
+      values: null
+      reset_index: false
+
+  - name: Motorbike coverage grid in latitude and longitude
+    id: grid_motorbike_4326
+    task: reproject_gdf
+    partial:
+      gdf: ${{ workflow.grid_motorbike_patrolled.return }}
+      target_crs: "EPSG:4326"
+
+  - name: Motorbike patrols per cell, in five classes
+    id: grid_motorbike_classes
+    task: apply_classification
+    partial:
+      df: ${{ workflow.grid_motorbike_4326.return }}
+      input_column_name: patrol_count
+      output_column_name: patrol_classes
+      label_options:
+        label_prefix: ""
+        label_suffix: ""
+        label_ranges: true
+        label_decimals: 0
+      classification_options:
+        scheme: natural_breaks
+        k: 5
+      no_data_label: null
+
+  - name: Colors for the motorbike classes
+    id: grid_motorbike_colors
+    task: apply_color_map
+    partial:
+      df: ${{ workflow.grid_motorbike_classes.return }}
+      input_column_name: patrol_classes
+      output_column_name: patrol_colors
+      colormap: RdYlGn
+      no_data_value: null
+      no_data_color: null
+
+  - name: Motorbike cell distance and time to one decimal
+    id: grid_motorbike_rounded
+    task: format_numeric_columns
+    partial:
+      df: ${{ workflow.grid_motorbike_colors.return }}
+      columns:
+        - km_patrolled
+        - hours_patrolled
+      decimal_places: 1
+      raise_if_not_found: false
+
+  # Hovering a cell shows its patrols, visits, distance and time only.
+  - name: Name the motorbike cell columns
+    id: grid_motorbike_named
+    task: map_columns
+    partial:
+      df: ${{ workflow.grid_motorbike_rounded.return }}
+      drop_columns:
+        - last_patrolled
+        - days_since_patrol
+      retain_columns: []
+      rename_columns:
+        patrol_count: Patrols
+        visit_count: Visits
+        km_patrolled: Distance (km)
+        hours_patrolled: Time on Patrol (h)
+      raise_if_not_found: false
+      duplicate_strategy: suffix
+
+  - name: Motorbike coverage layer
+    id: grid_motorbike_layer
+    task: create_geojson_layer
+    partial:
+      geodataframe: ${{ workflow.grid_motorbike_named.return }}
+      data_url: null
+      layer_style:
+        filled: true
+        stroked: true
+        opacity: 0.6
+        get_fill_color: patrol_colors
+        get_line_color: [33, 33, 33, 120]
+        get_line_width: 0.5
+        line_width_units: pixels
+      legend:
+        title: Patrols per 1 km cell
+        label_column: patrol_classes
+        color_column: patrol_colors
+        # Lowest class first; without it the classes are listed in the order the cells come.
+        sort: ascending
+        label_suffix: null
+      zoom: false
+      tooltip_columns:
+        - Patrols
+        - Visits
+        - Distance (km)
+        - Time on Patrol (h)
+
+  - name: Motorbike coverage map layers
+    id: grid_motorbike_combined
+    task: combine_map_layers_pydeck
+    partial:
+      static_layers:
+        - ${{ workflow.create_parcels_layer.return }}
+        - ${{ workflow.create_conservancy_layer.return }}
+      grouped_layers: ${{ workflow.grid_motorbike_layer.return }}
+
+  - name: Draw motorbike coverage map
+    id: grid_motorbike_map
+    task: draw_map
+    partial:
+      output_type: html
+      tile_layers: ${{ workflow.configure_base_maps.return }}
+      static: false
+      title: null
+      max_zoom: 20
+      legend_style:
+        placement: bottom-right
+      geo_layers: ${{ workflow.grid_motorbike_combined.return }}
+      view_state: ${{ workflow.gdf_image_extent.return }}
+
+  - name: Save motorbike coverage map (HTML)
+    id: persist_grid_motorbike_map
+    task: persist_text
+    partial:
+      root_path: ${{ env.ECOSCOPE_WORKFLOWS_RESULTS }}
+      text: ${{ workflow.grid_motorbike_map.return }}
+      filename: motorbike_patrol_coverage_map.html
+
+  - name: Create motorbike coverage map widget
+    id: grid_motorbike_widget
+    task: create_map_widget_single_view
+    skipif:
+      conditions:
+        - never
+    partial:
+      title: "Motorbike Patrol Coverage Map"
+      data: ${{ workflow.persist_grid_motorbike_map.return }}
+
+  - name: Save motorbike coverage map (PNG)
+    id: grid_motorbike_png
+    task: html_to_png
+    partial:
+      output_dir: ${{ env.ECOSCOPE_WORKFLOWS_RESULTS }}
+      html_path: ${{ workflow.persist_grid_motorbike_map.return }}
+      config:
+        full_page: false
+        device_scale_factor: 2.0
+        wait_for_timeout: 40000
+        max_concurrent_pages: 1
+
+  # 9. --- Patrol coverage by conservancy ---
+  # The share of each conservancy inside a cell any patrol entered. Both layers in metres
+  # (Web Mercator: at Mara North's latitude its areas are off by less than 0.1%).
+  - name: Conservancies in metres
+    id: conservancies_3857
+    task: reproject_gdf
+    partial:
       gdf: ${{ workflow.filter_conservancy_boundary.return }}
       target_crs: "EPSG:3857"
 
-  - name: Compute patrol occupancy
-    id: compute_cons_occupancy
-    task: compute_patrol_occupancy
-    partial:  
-      conservancies: ${{ workflow.reproject_conservancy.return }}
-      patrol_coverage: ${{ workflow.overall_patrol_coverage.return }}
-  
-  - name: persist occupancy df 
-    id: persist_occupancy_df
-    task: persist_df
-    partial: 
-      root_path: ${{ env.ECOSCOPE_WORKFLOWS_RESULTS }}
-      filetype: csv
-      df: ${{ workflow.compute_cons_occupancy.return }}
-      filename: patrol_coverage
+  - name: Overall coverage grid in metres
+    id: grid_all_3857
+    task: reproject_gdf
+    partial:
+      gdf: ${{ workflow.grid_all_patrolled.return }}
+      target_crs: "EPSG:3857"
 
-  - name: Rename patrol occupancy columns for display
-    id: rename_occupancy_display
+  - name: Patrol coverage by conservancy
+    id: coverage_by_conservancy
+    task: compute_patrol_occupancy
+    partial:
+      conservancies: ${{ workflow.conservancies_3857.return }}
+      patrol_coverage: ${{ workflow.grid_all_3857.return }}
+
+  - name: Name the coverage columns
+    id: rename_coverage_by_conservancy
     task: map_columns
     partial:
-      raise_if_not_found: true
+      df: ${{ workflow.coverage_by_conservancy.return }}
       drop_columns: []
       retain_columns: []
-      rename_columns: {
-        "conservancy_name":"Conservancy Name",
-        "conservancy_area_sqkm":"Conservancy Area(Km2)",
-        "patrolled_area_sqkm":"Patrolled Area(Km2)",
-        "occupancy_percentage":"Occupancy(%)"
-      }
-      df: ${{ workflow.compute_cons_occupancy.return }}
+      rename_columns:
+        conservancy_name: Conservancy
+        conservancy_area_sqkm: Area (km²)
+        patrolled_area_sqkm: Patrolled Area (km²)
+        occupancy_percentage: Patrolled (%)
+      raise_if_not_found: false
+      duplicate_strategy: suffix
 
-  - name: Draw patrol occupancy table
-    id: occupancy_table_html
+  - name: Conservancies in alphabetical order
+    id: sort_coverage_by_conservancy
+    task: sort_values
+    partial:
+      df: ${{ workflow.rename_coverage_by_conservancy.return }}
+      column_name: Conservancy
+      ascending: true
+      na_position: last
+
+  - name: Use the conservancy as the coverage CSV's first column
+    id: coverage_by_conservancy_csv
+    task: set_index_column
+    partial:
+      df: ${{ workflow.sort_coverage_by_conservancy.return }}
+      column: Conservancy
+
+  - name: Save patrol coverage by conservancy (CSV)
+    id: persist_coverage_by_conservancy
+    task: persist_df
+    partial:
+      root_path: ${{ env.ECOSCOPE_WORKFLOWS_RESULTS }}
+      filetype: csv
+      df: ${{ workflow.coverage_by_conservancy_csv.return }}
+      filename: patrol_coverage_by_conservancy
+      columns: null
+      sanitize: false
+
+  - name: Draw patrol coverage by conservancy table
+    id: coverage_table_html
     task: draw_table
     partial:
-      dataframe: ${{ workflow.rename_occupancy_display.return }}
+      dataframe: ${{ workflow.sort_coverage_by_conservancy.return }}
       columns: null
-      table_config: {enable_sorting: true, enable_filtering: true, enable_download: false, hide_header: false}
-      widget_id: "Conservancy Patrol Occupancy"
+      table_config:
+        enable_sorting: true
+        enable_filtering: true
+        enable_download: true
+        hide_header: false
 
-  - name: Save patrol occupancy table (HTML)
-    id: occupancy_table_url
+  - name: Save patrol coverage by conservancy table (HTML)
+    id: coverage_table_url
     task: persist_text
     partial:
       root_path: ${{ env.ECOSCOPE_WORKFLOWS_RESULTS }}
-      text: ${{ workflow.occupancy_table_html.return }}
-      filename: patrol_coverage_table.html
+      text: ${{ workflow.coverage_table_html.return }}
+      filename: patrol_coverage_by_conservancy.html
 
-  - name: Create patrol occupancy table widget
-    id: occupancy_table_widget
+  - name: Create patrol coverage by conservancy table widget
+    id: coverage_by_conservancy_widget
     task: create_table_widget_single_view
+    skipif:
+      conditions:
+        - never
     partial:
-      title: "Conservancy Patrol Occupancy"
-      data: ${{ workflow.occupancy_table_url.return }}
+      title: "Patrol Coverage by Conservancy"
+      data: ${{ workflow.coverage_table_url.return }}
 
-  - name: MNC event report dashboard
-    id: mnc_events_dashboard
-    task: gather_dashboard
+  # 10. --- Files to download ---
+  # Every table as a CSV and every map and chart as a PNG, in the same order as the dashboard.
+
+  - name: Overall coverage map image
+    id: all_map_image
+    task: create_files_single_view
+    skipif:
+      conditions:
+        - never
     partial:
-      details: ${{ workflow.workflow_details.return}}
+      files: ${{ workflow.grid_all_png.return }}
+
+  - name: Patrol effort by transport file
+    id: effort_by_transport_file
+    task: create_files_single_view
+    skipif:
+      conditions:
+        - never
+    partial:
+      files: ${{ workflow.persist_effort_by_transport.return }}
+
+  - name: Foot coverage map image
+    id: foot_map_image
+    task: create_files_single_view
+    skipif:
+      conditions:
+        - never
+    partial:
+      files: ${{ workflow.grid_foot_png.return }}
+
+  - name: Vehicle coverage map image
+    id: vehicle_map_image
+    task: create_files_single_view
+    skipif:
+      conditions:
+        - never
+    partial:
+      files: ${{ workflow.grid_vehicle_png.return }}
+
+  - name: Motorbike coverage map image
+    id: motorbike_map_image
+    task: create_files_single_view
+    skipif:
+      conditions:
+        - never
+    partial:
+      files: ${{ workflow.grid_motorbike_png.return }}
+
+  - name: Patrols by purpose file
+    id: patrols_by_purpose_file
+    task: create_files_single_view
+    skipif:
+      conditions:
+        - never
+    partial:
+      files: ${{ workflow.persist_patrols_by_purpose.return }}
+
+  - name: Patrol effort by ranger file
+    id: effort_by_ranger_file
+    task: create_files_single_view
+    skipif:
+      conditions:
+        - never
+    partial:
+      files: ${{ workflow.persist_effort_by_ranger.return }}
+
+  - name: Ranger shifts file
+    id: ranger_shifts_file
+    task: create_files_single_view
+    skipif:
+      conditions:
+        - never
+    partial:
+      files: ${{ workflow.persist_ranger_shifts.return }}
+
+  - name: Patrol coverage by conservancy file
+    id: coverage_by_conservancy_file
+    task: create_files_single_view
+    skipif:
+      conditions:
+        - never
+    partial:
+      files: ${{ workflow.persist_coverage_by_conservancy.return }}
+
+  - name: Events recorded chart image
+    id: events_chart_image
+    task: create_files_single_view
+    skipif:
+      conditions:
+        - never
+    partial:
+      files: ${{ workflow.convert_events_chart_png.return }}
+
+  - name: Events per day file
+    id: events_per_day_file
+    task: create_files_single_view
+    skipif:
+      conditions:
+        - never
+    partial:
+      files: ${{ workflow.persist_events_per_day.return }}
+
+  - name: Events per day and type file
+    id: events_by_type_file
+    task: create_files_single_view
+    skipif:
+      conditions:
+        - never
+    partial:
+      files: ${{ workflow.persist_events_by_type.return }}
+
+  - name: MNC patrol effort dashboard
+    id: mnc_patrol_effort_dashboard
+    task: gather_dashboard
+    skipif:
+      conditions:
+        - never
+    partial:
+      details: ${{ workflow.workflow_details.return }}
       widgets:
-        - ${{ workflow.foot_map_widget.return }}
-        - ${{ workflow.vh_map_widget.return }}
-        - ${{ workflow.mr_map_widget.return }}
-        - ${{ workflow.ov_map_widget.return }}
+        - ${{ workflow.grid_all_widget.return }}
+        - ${{ workflow.effort_by_transport_widget.return }}
+        - ${{ workflow.grid_foot_widget.return }}
+        - ${{ workflow.grid_vehicle_widget.return }}
+        - ${{ workflow.grid_motorbike_widget.return }}
+        - ${{ workflow.patrols_by_purpose_widget.return }}
+        - ${{ workflow.effort_by_ranger_widget.return }}
+        - ${{ workflow.coverage_by_conservancy_widget.return }}
         - ${{ workflow.events_chart_widget.return }}
-        - ${{ workflow.patrol_summary_table_widget.return }}
-        - ${{ workflow.patrol_efforts_table_widget.return }}
-        - ${{ workflow.occupancy_table_widget.return }}
-      time_range: ${{ workflow.time_range.return}}
+        - ${{ workflow.ranger_shifts_widget.return }}
+      time_range: ${{ workflow.time_range.return }}
       groupers: ${{ workflow.groupers.return }}
-      
+      files:
+        - ${{ workflow.all_map_image.return }}
+        - ${{ workflow.effort_by_transport_file.return }}
+        - ${{ workflow.foot_map_image.return }}
+        - ${{ workflow.vehicle_map_image.return }}
+        - ${{ workflow.motorbike_map_image.return }}
+        - ${{ workflow.patrols_by_purpose_file.return }}
+        - ${{ workflow.effort_by_ranger_file.return }}
+        - ${{ workflow.ranger_shifts_file.return }}
+        - ${{ workflow.coverage_by_conservancy_file.return }}
+        - ${{ workflow.events_chart_image.return }}
+        - ${{ workflow.events_per_day_file.return }}
+        - ${{ workflow.events_by_type_file.return }}
