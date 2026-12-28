@@ -20,10 +20,13 @@ Documentation: **[wildlife-dynamics.github.io/mnc-patrol-effort](https://wildlif
 | **Patrol Coverage Map** | The conservancies in 1 km cells, each coloured by how many patrols crossed it (five classes, red for few to green for many) |
 | **Patrol Effort by Transport** | Patrols, distance (km) and time on patrol (h) for foot, vehicle and motorbike patrols |
 | **Foot / Vehicle / Motorbike Patrol Coverage Map** | The coverage map for each transport on its own |
-| **Patrols by Purpose** | Patrols per purpose (Routine, Night, Cattle monitoring, ...), most first |
-| **Patrol Effort by Ranger** | Patrols, distance and time per ranger, longest distance first. Each participant gets the patrol's full distance and time within the time range |
+| **Patrols by Purpose** | Patrols per purpose (Routine, Night, Cattle monitoring, ...) |
+| **Patrol Effort by Ranger** | Patrols, distance and time per ranger. Each participant gets the patrol's full distance and time within the time range |
 | **Ranger Shifts by Patrol Purpose** | Per ranger, the number of shifts (days or nights) on patrols of each purpose ticked on the form, plus their total. Night and Joint by default |
 | **Patrol Coverage by Conservancy** | Each conservancy's area, the area of its 1 km cells that patrols crossed, and that as a percentage |
+
+Every table is in order of its first column: names A to Z, dates oldest first. Click a column
+heading in the dashboard to sort by another column.
 | **Events Recorded** | Events recorded per period, as a line chart |
 
 The events chart groups by the period on the form. **Auto**, the default, picks it from the span
@@ -88,7 +91,6 @@ Participants are everyone named in any of them. A form linked to two patrols cou
    | | Workflow Description | Optional notes |
    | Time Range | Since, Until *(required)* | The first and last day to report on |
    | | Timezone | Africa/Nairobi. Dates are counted in this time zone; left empty, in UTC |
-   | | Time Format *(advanced)* | How dates are written in the dashboard header. Leave the default |
    | Connect to EarthRanger | Data Source *(required)* | Your Mara North EarthRanger data source |
    | Time Period for Charts | Time Frequency | Auto (default: from the span of the events), or Day, Week, Month, Quarter or Year |
 

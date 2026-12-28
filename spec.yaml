@@ -705,13 +705,13 @@ workflow:
       raise_if_not_found: false
       duplicate_strategy: suffix
 
-  - name: Most patrols first
+  - name: Purposes in alphabetical order
     id: sort_patrols_by_purpose
     task: sort_values
     partial:
       df: ${{ workflow.rename_patrols_by_purpose.return }}
-      column_name: Patrols
-      ascending: false
+      column_name: Patrol Purpose
+      ascending: true
       na_position: last
 
   - name: Use the purpose as the purpose CSV's first column
@@ -1104,13 +1104,13 @@ workflow:
       raise_if_not_found: false
       duplicate_strategy: suffix
 
-  - name: Longest distance first
+  - name: Rangers in alphabetical order
     id: sort_effort_by_ranger
     task: sort_values
     partial:
       df: ${{ workflow.rename_effort_by_ranger.return }}
-      column_name: Distance (km)
-      ascending: false
+      column_name: Ranger
+      ascending: true
       na_position: last
 
   - name: Use the ranger as the ranger CSV's first column
@@ -1198,11 +1198,20 @@ workflow:
       window_start: "20:00"
       window_end: "05:00"
 
+  - name: Rangers in alphabetical order
+    id: sort_ranger_shifts
+    task: sort_values
+    partial:
+      df: ${{ workflow.ranger_shifts.return }}
+      column_name: Ranger
+      ascending: true
+      na_position: last
+
   - name: Use the ranger as the shifts CSV's first column
     id: ranger_shifts_csv
     task: set_index_column
     partial:
-      df: ${{ workflow.ranger_shifts.return }}
+      df: ${{ workflow.sort_ranger_shifts.return }}
       column: Ranger
 
   - name: Save ranger shifts (CSV)
@@ -1220,7 +1229,7 @@ workflow:
     id: ranger_shifts_table_html
     task: draw_table
     partial:
-      dataframe: ${{ workflow.ranger_shifts.return }}
+      dataframe: ${{ workflow.sort_ranger_shifts.return }}
       columns: null
       table_config:
         enable_sorting: true
@@ -1368,7 +1377,8 @@ workflow:
         title: Patrols per 1 km cell
         label_column: patrol_classes
         color_column: patrol_colors
-        sort: null
+        # Lowest class first; without it the classes are listed in the order the cells come.
+        sort: ascending
         label_suffix: null
       zoom: false
       tooltip_columns:
@@ -1548,7 +1558,8 @@ workflow:
         title: Patrols per 1 km cell
         label_column: patrol_classes
         color_column: patrol_colors
-        sort: null
+        # Lowest class first; without it the classes are listed in the order the cells come.
+        sort: ascending
         label_suffix: null
       zoom: false
       tooltip_columns:
@@ -1728,7 +1739,8 @@ workflow:
         title: Patrols per 1 km cell
         label_column: patrol_classes
         color_column: patrol_colors
-        sort: null
+        # Lowest class first; without it the classes are listed in the order the cells come.
+        sort: ascending
         label_suffix: null
       zoom: false
       tooltip_columns:
@@ -1908,7 +1920,8 @@ workflow:
         title: Patrols per 1 km cell
         label_column: patrol_classes
         color_column: patrol_colors
-        sort: null
+        # Lowest class first; without it the classes are listed in the order the cells come.
+        sort: ascending
         label_suffix: null
       zoom: false
       tooltip_columns:
@@ -2009,13 +2022,13 @@ workflow:
       raise_if_not_found: false
       duplicate_strategy: suffix
 
-  - name: Most covered first
+  - name: Conservancies in alphabetical order
     id: sort_coverage_by_conservancy
     task: sort_values
     partial:
       df: ${{ workflow.rename_coverage_by_conservancy.return }}
-      column_name: Patrolled (%)
-      ascending: false
+      column_name: Conservancy
+      ascending: true
       na_position: last
 
   - name: Use the conservancy as the coverage CSV's first column

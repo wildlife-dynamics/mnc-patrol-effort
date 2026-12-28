@@ -47,6 +47,7 @@ PATROL_BLOCK = "Mara North"
 # Ranger posts (lon, lat) inside the Mara North block.
 POSTS = [(35.105, -1.300), (35.170, -1.230), (35.215, -1.150), (35.080, -1.200)]
 UTM = "EPSG:32736"
+MAX_PNG_BYTES = 1_000_000
 REF = re.compile(r"^\$\{\{\s*workflow\.(\w+)\.return\s*\}\}$")
 
 
@@ -247,6 +248,20 @@ def coverage_map(steps: Steps, trajs: gpd.GeoDataFrame, prefix: str) -> str:
 # --- screenshots -----------------------------------------------------------------------------
 
 
+def shrink(path: Path) -> None:
+    """Keep a large map picture at 2560 x 1440 but on 256 colours: about a quarter of the bytes.
+
+    Satellite imagery makes a full-colour PNG 3-4 MB. Small pictures (tables) are left as they are.
+    """
+    from PIL import Image
+
+    if path.stat().st_size <= MAX_PNG_BYTES:
+        return
+    with Image.open(path) as src:
+        im = src.convert("RGB")
+    im.quantize(colors=256, method=Image.Quantize.FASTOCTREE).save(path, optimize=True)
+
+
 def screenshot(
     html: str | Path,
     out: Path,
@@ -271,6 +286,7 @@ def screenshot(
             page.wait_for_timeout(wait_ms)
             page.screenshot(path=str(out))
             browser.close()
+    shrink(out)
     print(f"wrote {out.relative_to(ROOT)}")
 
 

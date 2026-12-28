@@ -5,8 +5,8 @@
 
 ```yaml
 # fingerprint:
-artifacts_sha256_basic: 841d0688dddbd4c65414390eb5062deebe31a5c8d343e67cbaf5fff1af0c9b4b
-artifacts_sha256_strict: 04cde786441b8a6f3edeaa26882a752114045199f1f35962fe4306c37bbc3998
+artifacts_sha256_basic: ce522deb4eef7194dcfeed9d2d8ff7bf81ff65b57cc2ad075f8b1e348d1c93cf
+artifacts_sha256_strict: 89cb931a199ddaa859fb316a0471a70fa264660932ee2fd75d12198abc87794f
 installed_requirements:
 - channel: https://repo.prefix.dev/ecoscope-workflows/
   name: ecoscope-platform
@@ -21,11 +21,10 @@ installed_requirements:
   name: pydeck
   version: {version: ==0.9.2}
 params_sha256: d591899e9222a5a8e874c36a5aed21149fc09396e9e852eaf2e2b2974c1b1a15
-spec_sha256: 51b684ad7cd92799567f492a460097829dcd0c6334f91d6cf54094589c17f36f
+spec_sha256: 30fdab90b9547aae38101e775b8ae2a0f72b254acc36bb0158783de7ca201e5c
 
 ```
 
 # ecoscope-workflows-mnc-patrol-effort-workflow
 
 ![](graph.png)
-

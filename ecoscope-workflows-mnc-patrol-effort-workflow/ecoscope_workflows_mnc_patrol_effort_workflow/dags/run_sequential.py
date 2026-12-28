@@ -1348,8 +1348,8 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .with_tracing()
         .partial(
             df=rename_patrols_by_purpose,
-            column_name="Patrols",
-            ascending=False,
+            column_name="Patrol Purpose",
+            ascending=True,
             na_position="last",
             **(params.get("sort_patrols_by_purpose") or {}),
         )
@@ -2196,8 +2196,8 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .with_tracing()
         .partial(
             df=rename_effort_by_ranger,
-            column_name="Distance (km)",
-            ascending=False,
+            column_name="Ranger",
+            ascending=True,
             na_position="last",
             **(params.get("sort_effort_by_ranger") or {}),
         )
@@ -2391,6 +2391,31 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
 
     del legs_with_details
 
+    sort_ranger_shifts = (
+        task(sort_values)
+        .validate()
+        .set_task_instance_id("sort_ranger_shifts")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            df=ranger_shifts,
+            column_name="Ranger",
+            ascending=True,
+            na_position="last",
+            **(params.get("sort_ranger_shifts") or {}),
+        )
+        .call()
+    )
+
+    del ranger_shifts
+
     ranger_shifts_csv = (
         task(set_index_column)
         .validate()
@@ -2405,7 +2430,9 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         )
         .with_tracing()
         .partial(
-            df=ranger_shifts, column="Ranger", **(params.get("ranger_shifts_csv") or {})
+            df=sort_ranger_shifts,
+            column="Ranger",
+            **(params.get("ranger_shifts_csv") or {}),
         )
         .call()
     )
@@ -2451,7 +2478,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         )
         .with_tracing()
         .partial(
-            dataframe=ranger_shifts,
+            dataframe=sort_ranger_shifts,
             columns=None,
             table_config={
                 "enable_sorting": True,
@@ -2464,7 +2491,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .call()
     )
 
-    del ranger_shifts
+    del sort_ranger_shifts
 
     ranger_shifts_table_url = (
         task(persist_text)
@@ -2756,7 +2783,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
                 "title": "Patrols per 1 km cell",
                 "label_column": "patrol_classes",
                 "color_column": "patrol_colors",
-                "sort": None,
+                "sort": "ascending",
                 "label_suffix": None,
             },
             zoom=False,
@@ -3145,7 +3172,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
                 "title": "Patrols per 1 km cell",
                 "label_column": "patrol_classes",
                 "color_column": "patrol_colors",
-                "sort": None,
+                "sort": "ascending",
                 "label_suffix": None,
             },
             zoom=False,
@@ -3534,7 +3561,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
                 "title": "Patrols per 1 km cell",
                 "label_column": "patrol_classes",
                 "color_column": "patrol_colors",
-                "sort": None,
+                "sort": "ascending",
                 "label_suffix": None,
             },
             zoom=False,
@@ -3925,7 +3952,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
                 "title": "Patrols per 1 km cell",
                 "label_column": "patrol_classes",
                 "color_column": "patrol_colors",
-                "sort": None,
+                "sort": "ascending",
                 "label_suffix": None,
             },
             zoom=False,
@@ -4183,8 +4210,8 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .with_tracing()
         .partial(
             df=rename_coverage_by_conservancy,
-            column_name="Patrolled (%)",
-            ascending=False,
+            column_name="Conservancy",
+            ascending=True,
             na_position="last",
             **(params.get("sort_coverage_by_conservancy") or {}),
         )

@@ -48,7 +48,7 @@
     <p class="note">The username and password are not checked when you save them. A wrong password shows up as an error when the workflow runs.</p>
 
     <h2 id="configure">2. Fill in the form</h2>
-    <p>The form has four cards. Fields marked <em>required</em> must be filled in; <em>advanced</em> fields are hidden until you open the card's advanced settings.</p>
+    <p>The form has four cards. Fields marked <em>required</em> must be filled in.</p>
 
     <h3 id="workflow-details">Workflow Details</h3>
     <table>
@@ -66,7 +66,6 @@
         <tr><td>Since <em>(required)</em></td><td>The start of the period to report on. Patrols that were on the go at any time from this moment are fetched.</td><td>&mdash;</td></tr>
         <tr><td>Until <em>(required)</em></td><td>The end of the period.</td><td>&mdash;</td></tr>
         <tr><td>Timezone</td><td>Choose <code>Africa/Nairobi</code>. The days, weeks and months on the events chart are counted in this time zone. Left empty, they are counted in UTC (03:00 to 03:00 Nairobi time).</td><td>empty (UTC)</td></tr>
-        <tr><td>Time Format <em>(advanced)</em></td><td>How the time range is written in the dashboard header.</td><td><code>%d %b %Y %H:%M:%S</code></td></tr>
       </tbody>
     </table>
 
@@ -147,8 +146,8 @@
         <tr><td>Patrol Coverage Map</td><td>The conservancies in 1 km cells. Each cell's colour is the number of patrols that crossed it, in five classes from red (fewest) to green (most), split at the natural breaks in the counts so that a few busy tracks don't put every other cell in the lowest class; the legend gives each class's range. A map with fewer than five different counts, such as a transport with only a few patrols, has fewer classes. Cells no patrol crossed are not drawn, and cells on the edge are cut to the conservancy boundary. Hover over a cell for its <strong>Patrols</strong>, <strong>Visits</strong> (a patrol that leaves the cell for 30 minutes or more and comes back counts again), and the <strong>Distance (km)</strong> and <strong>Time on Patrol (h)</strong> inside the cell.</td></tr>
         <tr><td>Patrol Effort by Transport</td><td>One row per transport: <strong>Patrols</strong>, <strong>Distance (km)</strong> and <strong>Time on Patrol (h)</strong>.</td></tr>
         <tr><td>Foot, Vehicle and Motorbike Patrol Coverage Map</td><td>The coverage map for each transport on its own. Each has its own classes, so a green cell on the foot map and on the vehicle map can stand for different numbers.</td></tr>
-        <tr><td>Patrols by Purpose</td><td>The number of patrols per purpose, most first. <em>Not recorded</em> is patrols whose purpose was left empty.</td></tr>
-        <tr><td>Patrol Effort by Ranger</td><td>One row per ranger, longest distance first. Each ranger gets the full distance and time, within the time range, of every patrol they were on: three rangers on one 10 km patrol each get 10 km. So the rangers' distances add up to more than the transport table's total.</td></tr>
+        <tr><td>Patrols by Purpose</td><td>The number of patrols per purpose. <em>Not recorded</em> is patrols whose purpose was left empty.</td></tr>
+        <tr><td>Patrol Effort by Ranger</td><td>One row per ranger. Each ranger gets the full distance and time, within the time range, of every patrol they were on: three rangers on one 10 km patrol each get 10 km. So the rangers' distances add up to more than the transport table's total.</td></tr>
         <tr><td>Ranger Shifts by Patrol Purpose</td><td>One row per ranger, with a <strong>Shifts</strong> column for each purpose ticked on the form and <strong>Total Shifts</strong>. A shift is a day or a night a ranger was out on patrols of that purpose, however many patrols it was. A Night patrol counts only if it starts between 20:00 and 05:00 Nairobi time, and belongs to the night that began that evening; other purposes count at any hour, by calendar day. A day and a night on the same date are two shifts, so <strong>Total Shifts</strong> counts each ranger's distinct shifts across the ticked purposes.</td></tr>
         <tr><td>Patrol Coverage by Conservancy</td><td>Each conservancy's <strong>Area (km²)</strong>, its <strong>Patrolled Area (km²)</strong> (the part covered by cells a patrol crossed) and that as <strong>Patrolled (%)</strong>.</td></tr>
         <tr><td>Events Recorded</td><td>The events recorded per period (the <em>Time Frequency</em> on the form), leaving out distance counts and airstrip operations. Hover over a point to read the number.</td></tr>
@@ -158,7 +157,7 @@
       <img src="assets/effort-tables.png" alt="Patrol Effort by Transport and Patrol Effort by Ranger tables: patrols, distance in km and time on patrol in hours" />
       <figcaption>Patrol Effort by Transport and by Ranger, from the workflow's test data: made-up patrols and rangers.</figcaption>
     </figure>
-    <p>Every table can be sorted by clicking a column heading and filtered from the heading's menu.</p>
+    <p>Every table opens in order of its first column: names A to Z, dates oldest first. Click a column heading to sort by another column, and filter from the heading's menu.</p>
 
     <h3 id="long-patrols">Long patrols</h3>
     <p>A patrol that started before the time range or ended after it is included and counts as one patrol, but only its track inside the time range counts towards distance, time and the coverage maps. A patrol that was left open for weeks and closed late adds only its days inside the time range to the report. Those days can still be many: a patrol left open all month and closed at the end of it adds a month of tracker fixes for every ranger on it. If one ranger's distance looks far too high, look for such a patrol in EarthRanger and end patrols when they finish.</p>
