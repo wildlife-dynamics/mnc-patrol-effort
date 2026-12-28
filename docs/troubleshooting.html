@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Troubleshooting — MNC Patrol Effort</title>
+  <link rel="stylesheet" href="assets/style.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="bar">
+      <a class="brand" href="index.html">MNC Patrol Effort</a>
+      <nav>
+        <a href="index.html">Overview</a>
+        <a href="user-guide.html">User Guide</a>
+        <a href="troubleshooting.html" class="active">Troubleshooting</a>
+        <a href="https://github.com/wildlife-dynamics/mnc-patrol-effort">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <h1>Troubleshooting</h1>
+    <p class="lede">Problems you may meet when running or changing the MNC Patrol Effort workflow, and what to do about each. If yours is not here, open an issue on <a href="https://github.com/wildlife-dynamics/mnc-patrol-effort/issues">GitHub</a>.</p>
+
+    <h2>Running the workflow</h2>
+
+    <div class="error-block">
+      <p class="symptom">The run fails with an EarthRanger error, or times out</p>
+      <p>Check the data source's address, username and password (see <a href="user-guide.html#connection">the User Guide</a>), and that you can sign in to the same EarthRanger site in a browser with them. Passwords are not checked when a data source is saved, so a wrong one only shows up when a workflow runs. The account also needs permission to read patrols and their tracks, not only events.</p>
+    </div>
+
+    <div class="error-block">
+      <p class="symptom">The run takes a long time</p>
+      <p>Each patrol's track is fetched on its own, about 2 seconds a patrol, so the run time grows with the number of patrols: a few minutes for a month of Mara North's patrols, most of an hour for a year. Run long periods once and keep the downloaded files, or report month by month.</p>
+    </div>
+
+    <div class="error-block">
+      <p class="symptom">The maps and patrol tables are empty, but the events chart is not</p>
+      <p>No finished patrol in the time range has its transport, purpose or participants recorded. Check in EarthRanger that the patrols were ended (patrols still on the go are not included) and that each has a Patrol Information or Patrol info form linked to it, or its details filled in on the patrol itself.</p>
+    </div>
+
+    <h2>Reading the results</h2>
+
+    <div class="error-block">
+      <p class="symptom">Fewer patrols than EarthRanger shows</p>
+      <p>Three kinds of patrol are left out: patrols that are still on the go or were cancelled, patrols with no details in any of the three places (see <a href="user-guide.html#details">the User Guide</a>), and patrols whose track is empty or whose every segment is dropped by the speed limits (for example a foot patrol recorded on a vehicle's tracker). Patrols by Purpose counts every patrol with details, track or not, so it can be higher than the transport table.</p>
+    </div>
+
+    <div class="error-block">
+      <p class="symptom">A transport shows "Not recorded"</p>
+      <p>Those patrols have a purpose or participants but no transport in any of their details. Their tracks are kept with wide limits (0.5 to 100 km/h) and they appear on the overall coverage map, but not on the foot, vehicle or motorbike maps. Fill in the transport on the patrol or its form in EarthRanger to place them.</p>
+    </div>
+
+    <div class="error-block">
+      <p class="symptom">A patrol's transport or purpose isn't what its latest form says</p>
+      <p>When a patrol has details in more than one place, the patrol itself comes first, then its forms, oldest first. A later form that changes the transport is not used. Correct the earlier form, or the patrol, in EarthRanger.</p>
+    </div>
+
+    <div class="error-block">
+      <p class="symptom">The rangers' distances add up to more than the total</p>
+      <p>That is expected. Each ranger is credited with the whole distance and time of every patrol they were on, so a patrol with three rangers counts three times in the ranger table and once in the transport table.</p>
+    </div>
+
+    <div class="error-block">
+      <p class="symptom">One ranger or one patrol has far too much distance or time</p>
+      <p>Look for a patrol that was left open for days or weeks. Only its track inside the time range counts, but over a month that can still be far more than one patrol's worth for every ranger on it. End such patrols promptly in EarthRanger, or split them.</p>
+    </div>
+
+    <div class="error-block">
+      <p class="symptom">The same ranger appears under two names</p>
+      <p>The participants were chosen from different lists on different forms (for example a ranger's name spelt one way on the old form and another on the new one). The names are shown as recorded. Ask your EarthRanger administrator to align the choices.</p>
+    </div>
+
+    <h2>Changing the workflow</h2>
+    <p>These apply when you edit <code>spec.yaml</code> or <code>test-cases.yaml</code> and open a pull request.</p>
+
+    <div class="error-block">
+      <p class="symptom"><code>Generated files differ from committed files</code></p>
+      <p>The generated package is out of step with <code>spec.yaml</code>. Recompile and commit the result:</p>
+      <pre><code>pixi run --manifest-path pixi.toml --locked bash -c "./dev/recompile.sh --update"</code></pre>
+    </div>
+
+    <div class="error-block">
+      <p class="symptom"><code>VERSION.yaml (...) must be greater than main branch (...)</code></p>
+      <p>Raise the version in <code>ecoscope-workflows-mnc-patrol-effort-workflow/VERSION.yaml</code> above the one on <code>main</code>. <code>--update</code> raises it on every compile; check it before committing so one change is one version.</p>
+    </div>
+
+    <div class="error-block">
+      <p class="symptom"><code>lock file not up-to-date with the workspace</code></p>
+      <p>CI runs pixi 0.80. A newer pixi rewrites <code>pixi.lock</code> in a way 0.80 rejects. Lock with the same version:</p>
+      <pre><code>pixi exec --spec "pixi==0.80.0" -- pixi lock --manifest-path pixi.toml</code></pre>
+    </div>
+
+    <div class="error-block">
+      <p class="symptom">The <code>mock</code> case fails with "mock data missing"</p>
+      <p>The made-up patrols are read from <code>dev/mock-io/</code>. Rebuild them:</p>
+      <pre><code>pixi run --manifest-path ecoscope-workflows-mnc-patrol-effort-workflow/pixi.toml \
+    python dev/fixtures/build_mock_fixtures.py</code></pre>
+    </div>
+
+    <div class="error-block">
+      <p class="symptom">A case passes locally but CI skips it</p>
+      <p>CI runs the mock cases only (<code>--mock-only</code>), on Linux, macOS and Windows; it holds no EarthRanger credentials. The <code>mnc-live</code> case reads Mara North's real patrols and is for checks on your own machine.</p>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <p>MNC Patrol Effort &middot; <a href="https://github.com/wildlife-dynamics/mnc-patrol-effort">wildlife-dynamics/mnc-patrol-effort</a> on GitHub</p>
+  </footer>
+</body>
+</html>

@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>User Guide — MNC Patrol Effort</title>
+  <link rel="stylesheet" href="assets/style.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="bar">
+      <a class="brand" href="index.html">MNC Patrol Effort</a>
+      <nav>
+        <a href="index.html">Overview</a>
+        <a href="user-guide.html" class="active">User Guide</a>
+        <a href="troubleshooting.html">Troubleshooting</a>
+        <a href="https://github.com/wildlife-dynamics/mnc-patrol-effort">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <h1>User Guide</h1>
+    <p class="lede">How to add the MNC Patrol Effort workflow to Ecoscope, fill in its form, run it, and read and download what it produces.</p>
+
+    <h2 id="need">What you need</h2>
+    <ul>
+      <li>An <strong>EarthRanger data source</strong> for Mara North Conservancy in Ecoscope, with an account that can read patrols, their tracks and events.</li>
+      <li>Patrols whose transport, purpose and participants are recorded in one of the three places described in <a href="#details">Where a patrol's details come from</a>.</li>
+    </ul>
+
+    <h2 id="load">1. Add the workflow</h2>
+    <p>In Ecoscope, go to <strong>Workflow Templates</strong>, click <strong>Add Workflow Template</strong>, paste this repository's address into <strong>Github Link</strong> and click <strong>Add Template</strong>:</p>
+    <pre><code>https://github.com/wildlife-dynamics/mnc-patrol-effort.git</code></pre>
+    <p>The template appears in the list as <strong>MNC Patrol Effort</strong>. Click its card to open the form.</p>
+
+    <h3 id="connection">If you have no EarthRanger data source yet</h3>
+    <p>Go to <strong>Data Sources</strong>, click <strong>Connect</strong> and choose <strong>EarthRanger</strong>:</p>
+    <table>
+      <thead><tr><th>Field</th><th>What to enter</th></tr></thead>
+      <tbody>
+        <tr><td>Data Source Name</td><td>A name you will recognise, e.g. <code>Mara North Conservancy</code></td></tr>
+        <tr><td>EarthRanger URL</td><td>The site's address, e.g. <code>your-site.pamdas.org</code></td></tr>
+        <tr><td>EarthRanger Username</td><td>Your EarthRanger username</td></tr>
+        <tr><td>EarthRanger Password</td><td>Your EarthRanger password</td></tr>
+      </tbody>
+    </table>
+    <p class="note">The username and password are not checked when you save them. A wrong password shows up as an error when the workflow runs.</p>
+
+    <h2 id="configure">2. Fill in the form</h2>
+    <p>The form has four cards. Fields marked <em>required</em> must be filled in.</p>
+
+    <h3 id="workflow-details">Workflow Details</h3>
+    <table>
+      <thead><tr><th>Field</th><th>Description</th><th>Default</th></tr></thead>
+      <tbody>
+        <tr><td>Workflow Name <em>(required)</em></td><td>A name for this run, shown at the top of the dashboard, e.g. <code>Patrol effort, October 2026</code>.</td><td>&mdash;</td></tr>
+        <tr><td>Workflow Description</td><td>Optional notes, shown under the name.</td><td>empty</td></tr>
+      </tbody>
+    </table>
+
+    <h3 id="time-range">Time Range</h3>
+    <table>
+      <thead><tr><th>Field</th><th>Description</th><th>Default</th></tr></thead>
+      <tbody>
+        <tr><td>Since <em>(required)</em></td><td>The start of the period to report on. Patrols that were on the go at any time from this moment are fetched.</td><td>&mdash;</td></tr>
+        <tr><td>Until <em>(required)</em></td><td>The end of the period.</td><td>&mdash;</td></tr>
+        <tr><td>Timezone</td><td>Choose <code>Africa/Nairobi</code>. The days, weeks and months on the events chart are counted in this time zone. Left empty, they are counted in UTC (03:00 to 03:00 Nairobi time).</td><td>empty (UTC)</td></tr>
+      </tbody>
+    </table>
+
+    <h3 id="connect-er">Connect to EarthRanger</h3>
+    <table>
+      <thead><tr><th>Field</th><th>Description</th><th>Default</th></tr></thead>
+      <tbody>
+        <tr><td>Data Source <em>(required)</em></td><td>Your Mara North EarthRanger data source, from the list of the data sources you have set up.</td><td>&mdash;</td></tr>
+      </tbody>
+    </table>
+
+    <h3 id="time-period">Time Period for Charts</h3>
+    <table>
+      <thead><tr><th>Field</th><th>Description</th><th>Default</th></tr></thead>
+      <tbody>
+        <tr><td>Time Frequency</td><td>How the Events Recorded chart groups the events. <code>Auto</code> picks from the span the events cover, from the first to the last within the time range: up to 2 months by day, up to 6 months by week, up to 5 years by month, longer by year. Or choose <code>Day</code>, <code>Week</code>, <code>Month</code>, <code>Quarter</code> or <code>Year</code>. The dates along the chart's bottom are spaced so there are never more than 16.</td><td><code>Auto</code></td></tr>
+      </tbody>
+    </table>
+
+    <h3 id="shifts-form">Ranger Shifts by Patrol Purpose</h3>
+    <table>
+      <thead><tr><th>Field</th><th>Description</th><th>Default</th></tr></thead>
+      <tbody>
+        <tr><td>Patrol purposes</td><td>Tick the patrol purposes to count shifts for: Mara North's patrol purposes as EarthRanger names them, from Routine to Training (and Other, which older forms still have). The table gets a column for each ticked purpose and a total.</td><td><code>Night</code>, <code>Joint</code></td></tr>
+      </tbody>
+    </table>
+
+    <h2 id="run">3. Run it</h2>
+    <p>Click <strong>Submit</strong>. The workflow then:</p>
+    <ol>
+      <li>Loads the Mara North conservancy boundaries and the parcels across the river, which come with the workflow.</li>
+      <li>Fetches every event in the time range for the events chart, leaving out distance-count records and airstrip operations, which are logged in bulk.</li>
+      <li>Fetches every finished patrol that was on the go in the time range, of every patrol type, and reads its transport, purpose and participants (see <a href="#details">below</a>).</li>
+      <li>Fetches each patrol's track and splits it into segments between GPS fixes, dropping segments that are too fast, too slow or too long for the patrol's transport (see <a href="#filters">below</a>). Each segment is then cut to its patrol leg within the time range, so pauses between legs and any track outside the time range don't count.</li>
+      <li>Totals patrols, distance and time per transport, per purpose and per ranger, counts the patrols that crossed each 1 km cell, and works out how much of each conservancy those cells cover.</li>
+      <li>Saves each table as a CSV, draws the maps and the chart, saves each as HTML and PNG, and builds the dashboard.</li>
+    </ol>
+    <p class="note">Most of the run is fetching the tracks, one patrol at a time: about 2 seconds a patrol. A month of Mara North's patrols takes a few minutes; a year can take most of an hour.</p>
+
+    <h3 id="details">Where a patrol's details come from</h3>
+    <p>Mara North has recorded a patrol's transport, purpose and participants in three places over time. The workflow reads all three, so a report can span the changes:</p>
+    <table>
+      <thead><tr><th>Where</th><th>Used</th></tr></thead>
+      <tbody>
+        <tr><td>The <strong>Patrol Information</strong> form, an event linked to the patrol</td><td>until late 2025</td></tr>
+        <tr><td>The <strong>Patrol info</strong> form, an event linked to the patrol</td><td>from late 2025</td></tr>
+        <tr><td>The <strong>patrol itself</strong>: the details filled in when the patrol is started</td><td>from December 2026</td></tr>
+      </tbody>
+    </table>
+    <ul>
+      <li>When a patrol has details in more than one place, the patrol itself comes first, then its forms, oldest first. The first one that has a transport decides the transport; the same for the purpose.</li>
+      <li><strong>Participants</strong> are everyone named in any of them.</li>
+      <li>Names are shown as EarthRanger shows them in Mara North's lists ("HWC response", each ranger's name as on the employee list), wherever they were recorded, so a ranger appears under one name.</li>
+      <li>A form linked to two patrols (a joint patrol) counts for both.</li>
+      <li>A patrol with no transport or no purpose shows <em>Not recorded</em> for it. A patrol with no details anywhere is left out of the report.</li>
+    </ul>
+
+    <h3 id="filters">How tracks are cleaned</h3>
+    <p>A track is split into segments, one between each pair of GPS fixes. Segments outside these limits are dropped: they are GPS errors, or the patrol standing still or out of signal.</p>
+    <table>
+      <thead><tr><th>Transport</th><th>Speed</th><th>Longest segment</th><th>Longest gap between fixes</th></tr></thead>
+      <tbody>
+        <tr><td>Foot</td><td>0.5 to 9 km/h</td><td>5 km</td><td>4 hours</td></tr>
+        <tr><td>Vehicle, Motorbike</td><td>10 to 100 km/h</td><td>5 km</td><td>5 hours</td></tr>
+        <tr><td>Not recorded</td><td>0.5 to 100 km/h</td><td>5 km</td><td>5 hours</td></tr>
+      </tbody>
+    </table>
+    <p>A patrol's <strong>distance</strong> and <strong>time on patrol</strong> are the totals of its kept segments, so time standing still is not counted.</p>
+
+    <h2 id="results">4. Read the results</h2>
+    <figure>
+      <img src="assets/coverage-map.png" alt="Patrol coverage map: 1 km cells coloured from red (few patrols) to green (many), with conservancy boundaries on satellite imagery" />
+      <figcaption>Patrol coverage from made-up patrols, drawn on Mara census blocks from a test EarthRanger site, not on Mara North's boundaries.</figcaption>
+    </figure>
+    <table>
+      <thead><tr><th>Widget</th><th>What it shows</th></tr></thead>
+      <tbody>
+        <tr><td>Patrol Coverage Map</td><td>The conservancies in 1 km cells. Each cell's colour is the number of patrols that crossed it, in five classes from red (fewest) to green (most), split at the natural breaks in the counts so that a few busy tracks don't put every other cell in the lowest class; the legend gives each class's range. A map with fewer than five different counts, such as a transport with only a few patrols, has fewer classes. Cells no patrol crossed are not drawn, and cells on the edge are cut to the conservancy boundary. Hover over a cell for its <strong>Patrols</strong>, <strong>Visits</strong> (a patrol that leaves the cell for 30 minutes or more and comes back counts again), and the <strong>Distance (km)</strong> and <strong>Time on Patrol (h)</strong> inside the cell.</td></tr>
+        <tr><td>Patrol Effort by Transport</td><td>One row per transport: <strong>Patrols</strong>, <strong>Distance (km)</strong> and <strong>Time on Patrol (h)</strong>.</td></tr>
+        <tr><td>Foot, Vehicle and Motorbike Patrol Coverage Map</td><td>The coverage map for each transport on its own. Each has its own classes, so a green cell on the foot map and on the vehicle map can stand for different numbers.</td></tr>
+        <tr><td>Patrols by Purpose</td><td>The number of patrols per purpose. <em>Not recorded</em> is patrols whose purpose was left empty.</td></tr>
+        <tr><td>Patrol Effort by Ranger</td><td>One row per ranger. Each ranger gets the full distance and time, within the time range, of every patrol they were on: three rangers on one 10 km patrol each get 10 km. So the rangers' distances add up to more than the transport table's total.</td></tr>
+        <tr><td>Ranger Shifts by Patrol Purpose</td><td>One row per ranger, with a <strong>Shifts</strong> column for each purpose ticked on the form and <strong>Total Shifts</strong>. A shift is a day or a night a ranger was out on patrols of that purpose, however many patrols it was. A Night patrol counts only if it starts between 20:00 and 05:00 Nairobi time, and belongs to the night that began that evening; other purposes count at any hour, by calendar day. A day and a night on the same date are two shifts, so <strong>Total Shifts</strong> counts each ranger's distinct shifts across the ticked purposes.</td></tr>
+        <tr><td>Patrol Coverage by Conservancy</td><td>Each conservancy's <strong>Area (km²)</strong>, its <strong>Patrolled Area (km²)</strong> (the part covered by cells a patrol crossed) and that as <strong>Patrolled (%)</strong>.</td></tr>
+        <tr><td>Events Recorded</td><td>The events recorded per period (the <em>Time Frequency</em> on the form), leaving out distance counts and airstrip operations. Hover over a point to read the number.</td></tr>
+      </tbody>
+    </table>
+    <figure>
+      <img src="assets/effort-tables.png" alt="Patrol Effort by Transport and Patrol Effort by Ranger tables: patrols, distance in km and time on patrol in hours" />
+      <figcaption>Patrol Effort by Transport and by Ranger, from the workflow's test data: made-up patrols and rangers.</figcaption>
+    </figure>
+    <p>Every table opens in order of its first column: names A to Z, dates oldest first. Click a column heading to sort by another column, and filter from the heading's menu.</p>
+
+    <h3 id="long-patrols">Long patrols</h3>
+    <p>A patrol that started before the time range or ended after it is included and counts as one patrol, but only its track inside the time range counts towards distance, time and the coverage maps. A patrol that was left open for weeks and closed late adds only its days inside the time range to the report. Those days can still be many: a patrol left open all month and closed at the end of it adds a month of tracker fixes for every ranger on it. If one ranger's distance looks far too high, look for such a patrol in EarthRanger and end patrols when they finish.</p>
+
+    <h2 id="downloads">5. Download the tables, maps and chart</h2>
+    <p>There are two ways to take the results away:</p>
+    <ul>
+      <li><strong>From a table:</strong> each of the five tables has a download button in its widget, which saves the table as a CSV.</li>
+      <li><strong>From the Files list:</strong> the dashboard lists every table as a CSV and every map and the chart as a PNG image. Click a file to download it.</li>
+    </ul>
+    <table>
+      <thead><tr><th>File</th><th>Contents</th></tr></thead>
+      <tbody>
+        <tr><td><code>patrol_coverage_map.png</code></td><td>Patrol Coverage Map</td></tr>
+        <tr><td><code>patrol_effort_by_transport.csv</code></td><td>Patrol Effort by Transport: <code>Transport Type</code>, <code>Patrols</code>, <code>Distance (km)</code>, <code>Time on Patrol (h)</code></td></tr>
+        <tr><td><code>foot_patrol_coverage_map.png</code>, <code>vehicle_patrol_coverage_map.png</code>, <code>motorbike_patrol_coverage_map.png</code></td><td>The coverage map for each transport</td></tr>
+        <tr><td><code>patrols_by_purpose.csv</code></td><td>Patrols by Purpose: <code>Patrol Purpose</code>, <code>Patrols</code></td></tr>
+        <tr><td><code>patrol_effort_by_ranger.csv</code></td><td>Patrol Effort by Ranger: <code>Ranger</code>, <code>Patrols</code>, <code>Distance (km)</code>, <code>Time on Patrol (h)</code></td></tr>
+        <tr><td><code>ranger_shifts.csv</code></td><td>Ranger Shifts by Patrol Purpose: <code>Ranger</code>, a <code>&lt;Purpose&gt; Shifts</code> column per ticked purpose, <code>Total Shifts</code></td></tr>
+        <tr><td><code>patrol_coverage_by_conservancy.csv</code></td><td>Patrol Coverage by Conservancy: <code>Conservancy</code>, <code>Area (km²)</code>, <code>Patrolled Area (km²)</code>, <code>Patrolled (%)</code></td></tr>
+        <tr><td><code>events_recorded_chart.png</code></td><td>Events Recorded chart</td></tr>
+        <tr><td><code>events_per_day.csv</code></td><td>Events per day: <code>Date</code>, <code>Events</code></td></tr>
+        <tr><td><code>events_per_day_by_type.csv</code></td><td>Events per day and type: <code>Date</code>, <code>Event Type</code>, <code>Events</code></td></tr>
+      </tbody>
+    </table>
+    <p>The run's results folder also has each map, chart and table as an HTML file. A transport with no patrols in the period leaves its map empty and its PNG out of the list.</p>
+
+    <h2 id="problems">6. If something goes wrong</h2>
+    <p>See <a href="troubleshooting.html">Troubleshooting</a> for missing patrols, numbers that don't match, slow runs and failed runs.</p>
+  </main>
+
+  <footer class="site-footer">
+    <p>MNC Patrol Effort &middot; <a href="https://github.com/wildlife-dynamics/mnc-patrol-effort">wildlife-dynamics/mnc-patrol-effort</a> on GitHub</p>
+  </footer>
+</body>
+</html>
